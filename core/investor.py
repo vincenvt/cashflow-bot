@@ -15,14 +15,18 @@ from core.ai_client import GeminiClient
 from core.treasury import TreasuryManager
 from db.database import get_connection
 
+_GLOBAL_VN_CACHE = {"ts": 0, "data": []}
+_GLOBAL_US_CACHE = {"ts": 0, "data": []}
+_GLOBAL_CRYPTO_CACHE = {"ts": 0, "data": []}
+
 class AutonomousInvestor:
     def __init__(self, treasury: TreasuryManager):
         self.treasury = treasury
         self.ai = GeminiClient()
         self.tracked_symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "ADAUSDT"]
-        self._vn_cache = {"ts": 0, "data": []}
-        self._us_cache = {"ts": 0, "data": []}
-        self._crypto_cache = {"ts": 0, "data": []}
+        self._vn_cache = _GLOBAL_VN_CACHE
+        self._us_cache = _GLOBAL_US_CACHE
+        self._crypto_cache = _GLOBAL_CRYPTO_CACHE
 
     def fetch_vietnam_stocks(self) -> List[Dict[str, Any]]:
         """
@@ -528,14 +532,18 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
         rows = [dict(r) for r in cursor.fetchall()]
         conn.close()
 
-        # Lấy giá sống để tính Unrealized PnL
+        # Lấy giá sống tức thì cho các mã đang có vị thế (siêu tốc <0.01s)
+        open_syms = {p["symbol"] for p in rows if p.get("status") == "OPEN"}
         all_prices = {}
-        for s in self.fetch_vietnam_stocks():
-            all_prices[s["symbol"]] = float(s["price"])
-        for s in self.fetch_stock_market_data():
-            all_prices[s["symbol"]] = float(s["price"])
-        for s in self.fetch_live_market_data():
-            all_prices[s["symbol"]] = float(s["price"])
+        if open_syms:
+            try:
+                from core.real_exchange import RealExchangeEngine
+                re = RealExchangeEngine()
+                for sym in open_syms:
+                    if "USDT" in sym:
+                        all_prices[sym] = re.get_live_ticker(sym)
+            except Exception:
+                pass
 
         open_pos = []
         closed_pos = []

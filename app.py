@@ -3636,8 +3636,8 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
 
     checkInitialPinAuth();
 
-    setInterval(fetchStatus, 3000);
-    setInterval(pollLiveTelemetry, 2500);
+    setInterval(fetchStatus, 6000);
+    setInterval(pollLiveTelemetry, 3500);
     fetchStatus();
     fetchQuantSignal();
     pollLiveTelemetry();
