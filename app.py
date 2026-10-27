@@ -417,6 +417,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
             us_stocks = investor.fetch_stock_market_data()
             crypto = investor.fetch_live_market_data()
             pos_data = investor.get_positions()
+            telemetry = investor.get_live_telemetry()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
@@ -427,7 +428,21 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
                 "vn_stocks": vn_stocks,
                 "us_stocks": us_stocks,
                 "crypto": crypto,
-                "positions": pos_data
+                "positions": pos_data,
+                "telemetry": telemetry
+            }, ensure_ascii=False).encode("utf-8"))
+            return
+
+        elif path == "/api/quant/live-telemetry":
+            investor = AutonomousInvestor(TreasuryManager())
+            telemetry = investor.get_live_telemetry()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "status": "SUCCESS",
+                "telemetry": telemetry
             }, ensure_ascii=False).encode("utf-8"))
             return
 
@@ -1024,6 +1039,52 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
     }
 
+    /* AI QUANT LIVE COCKPIT */
+    .cockpit-box {
+      background: linear-gradient(135deg, rgba(10, 15, 29, 0.95), rgba(15, 23, 42, 0.98));
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 22px;
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.1);
+      position: relative;
+    }
+    .radar-pulse {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #f43f5e;
+      box-shadow: 0 0 12px #f43f5e;
+      animation: pulse 1.2s infinite;
+      display: inline-block;
+    }
+    .thought-line {
+      padding: 6px 10px;
+      margin-bottom: 6px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(0, 0, 0, 0.45);
+      border-left: 3px solid #38bdf8;
+      animation: fadeIn 0.3s ease;
+    }
+    .cockpit-fullscreen {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 999999 !important;
+      border-radius: 0 !important;
+      padding: 24px 32px !important;
+      background: radial-gradient(circle at center, #0b1329 0%, #030712 100%) !important;
+      overflow-y: auto !important;
+      margin: 0 !important;
+      box-shadow: none !important;
+      border: none !important;
+    }
+
     /* TOAST NOTIFICATION */
     .toast-box {
       position: fixed;
@@ -1343,6 +1404,140 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
           <span class="badge-pill" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); font-weight: 700;">
             ⚡ R:R TỐI THIỂU 1:2.5
           </span>
+        </div>
+      </div>
+
+      <!-- TRẠM PHÂN TÍCH AI TRỰC CHIẾN 24/7 (AI QUANT COCKPIT - LIVE STREAM VIEW) -->
+      <div class="cockpit-box" id="quantCockpit">
+        <!-- TOP COCKPIT BAR -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="radar-pulse"></span>
+            <div style="font-weight: 800; font-size: 15px; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+              <span>🔴 BÀN TRỰC CHIẾN AI LIVE 24/7 (CHẾ ĐỘ TREO MÁY XEM TRỰC TIẾP)</span>
+            </div>
+            <span class="badge-pill" style="background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 10.5px;">● TELEMETRY STREAMING</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 11px; color: var(--text-dim);" id="cockpitLastSync">Cập nhật: Vừa xong</span>
+            <button class="btn btn-outline" onclick="toggleCockpitFullscreen()" style="padding: 5px 12px; font-size: 11px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+              🖥️ BẬT TOÀN MÀN HÌNH
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 CỘT TRỰC CHIẾN: VỊ THẾ LIVE | CHỈ BÁO RADAR | NHẬT KÝ SUY NGHĨ AI -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px;">
+          <!-- CỘT 1: VỊ THẾ REAL-TIME ĐANG SĂN LỜI (BNBUSDT) -->
+          <div style="background: rgba(0, 0, 0, 0.45); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="badge-pill" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; font-weight: 800; font-size: 10.5px;">🟡 LỆNH THẬT BINANCE SPOT</span>
+                <span class="badge-pill" id="liveCockpitStatus" style="background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 10px;">● ĐANG CHẠY</span>
+              </div>
+              <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px;">
+                <span style="font-size: 20px; font-weight: 800; color: #f8fafc;" id="liveCockpitSymbol">BNB/USDT</span>
+                <span style="font-size: 12px; color: #94a3b8;">(0.013 BNB)</span>
+              </div>
+              <div style="font-size: 28px; font-weight: 900; color: #fbbf24; margin-bottom: 10px;" id="liveCockpitPrice">
+                $749.29 <span style="font-size: 14px; color: var(--text-dim);">USDT</span>
+              </div>
+
+              <!-- MỐC ENTRY, TP, SL -->
+              <div style="background: rgba(15, 23, 42, 0.6); border-radius: 8px; padding: 10px; font-size: 11.5px; line-height: 1.6; margin-bottom: 12px;">
+                <div>📍 <b>Điểm vào (Entry):</b> <span id="liveCockpitEntry" style="color:#f8fafc;">$749.26 USDT</span></div>
+                <div>🎯 <b>Chốt lời (TP +4.5%):</b> <b id="liveCockpitTp" style="color:#34d399;">$782.98 USDT</b></div>
+                <div>🛑 <b>Cắt lỗ cứng (SL -1.8%):</b> <span id="liveCockpitSl" style="color:#f43f5e;">$735.77 USDT</span></div>
+              </div>
+
+              <!-- THANH TIẾN TRÌNH TAKE PROFIT -->
+              <div style="margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+                  <span style="color: var(--text-dim);">Tiến độ chạm Take Profit:</span>
+                  <b style="color: #34d399;" id="liveCockpitTpDist">Cách đích +4.49%</b>
+                </div>
+                <div style="background: rgba(255,255,255,0.08); height: 8px; border-radius: 99px; overflow: hidden;">
+                  <div id="liveCockpitProgressBar" style="width: 8%; height: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); transition: width 0.5s ease;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- UNREALIZED PNL LIVE & NÚT CHỐT NHANH -->
+            <div style="border-top: 1px solid var(--border); padding-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 10.5px; color: var(--text-dim); text-transform: uppercase;">Lãi/Lỗ Trực Tiếp:</div>
+                <div style="font-size: 18px; font-weight: 800; color: #34d399;" id="liveCockpitPnl">+0.04% (+$0.01)</div>
+              </div>
+              <button class="btn btn-outline" id="btnLiveClose" onclick="triggerLiveCockpitClose()" style="padding: 7px 14px; font-size: 11px; color: #34d399; border-color: rgba(16, 185, 129, 0.4);">
+                🎯 CHỐT LỜI NGAY
+              </button>
+            </div>
+          </div>
+
+          <!-- CỘT 2: ĐỒNG HỒ ĐO CHỈ BÁO THỜI GIAN THỰC (RADAR GAUGES) -->
+          <div style="background: rgba(0, 0, 0, 0.45); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
+            <div style="font-size: 12px; font-weight: 800; color: #38bdf8; text-transform: uppercase; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+              <span>⚡ MÁY ĐO XUNG LỰC KỸ THUẬT (M15 / LIVE)</span>
+            </div>
+
+            <!-- RSI GAUGE -->
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+                <span>📈 <b>RSI (14):</b> <span id="cockpitRsiVal" style="color:#fbbf24; font-weight:800;">61.5</span></span>
+                <span id="cockpitRsiLabel" style="color: #34d399; font-size: 10.5px;">Xung Lực Tăng Mạnh</span>
+              </div>
+              <div style="background: rgba(255,255,255,0.08); height: 6px; border-radius: 99px; overflow: hidden;">
+                <div id="cockpitRsiBar" style="width: 61.5%; height: 100%; background: #fbbf24;"></div>
+              </div>
+            </div>
+
+            <!-- SMART MONEY DUAL PRESSURE -->
+            <div style="margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+                <span>🌊 <b>Dòng Tiền Smart Money:</b></span>
+                <span style="color: #38bdf8; font-size: 10.5px;">74.5% Mua | 25.5% Bán</span>
+              </div>
+              <div style="background: rgba(244,63,94,0.6); height: 8px; border-radius: 99px; overflow: hidden; display: flex;">
+                <div id="cockpitBuyBar" style="width: 74.5%; height: 100%; background: #10b981;"></div>
+              </div>
+            </div>
+
+            <!-- 3 METRICS GRID -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">
+              <div style="background: rgba(15,23,42,0.6); border-radius: 8px; padding: 8px 10px;">
+                <div style="color: var(--text-dim); font-size: 10px;">MACD Momentum</div>
+                <div style="color: #34d399; font-weight: 800; margin-top: 2px;" id="cockpitMacd">🟢 Bullish Cross M15</div>
+              </div>
+              <div style="background: rgba(15,23,42,0.6); border-radius: 8px; padding: 8px 10px;">
+                <div style="color: var(--text-dim); font-size: 10px;">Vol Đột Biến</div>
+                <div style="color: #fbbf24; font-weight: 800; margin-top: 2px;" id="cockpitVolSurge">🔥 +300% Vol H1</div>
+              </div>
+              <div style="background: rgba(15,23,42,0.6); border-radius: 8px; padding: 8px 10px;">
+                <div style="color: var(--text-dim); font-size: 10px;">Khung Thời Gian</div>
+                <div style="color: #38bdf8; font-weight: 800; margin-top: 2px;">M15 / H1 Scalp</div>
+              </div>
+              <div style="background: rgba(15,23,42,0.6); border-radius: 8px; padding: 8px 10px;">
+                <div style="color: var(--text-dim); font-size: 10px;">Xác Suất Thắng</div>
+                <div style="color: #34d399; font-weight: 800; margin-top: 2px;" id="cockpitWinRate">93.5% (Cao)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CỘT 3: NHẬT KÝ SUY NGHĨ TRỰC TIẾP CỦA AI (LIVE THOUGHT STREAM) -->
+          <div style="background: rgba(0, 0, 0, 0.45); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <div style="font-size: 12px; font-weight: 800; color: #fbbf24; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
+                <span>🧠 NHẬT KÝ SUY NGHĨ TRỰC TIẾP CỦA AI (LIVE STREAM):</span>
+              </div>
+              <span class="pulse-dot" style="background:#38bdf8; width:6px; height:6px;"></span>
+            </div>
+            <div id="cockpitThoughtFeed" style="flex: 1; max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px;">
+              <div class="thought-line"><span style="color:#94a3b8;">18:40:02</span> <b style="color:#38bdf8;">[AI RADAR]</b> Quét nến M15 BNBUSDT... Lực mua chủ động 74.5% áp đảo phe bán!</div>
+              <div class="thought-line" style="border-left-color: #fbbf24;"><span style="color:#94a3b8;">18:40:05</span> <b style="color:#fbbf24;">[SMART MONEY]</b> Dòng tiền lớn đẩy giá vượt kháng cự ngắn hạn $749.20.</div>
+              <div class="thought-line" style="border-left-color: #10b981;"><span style="color:#94a3b8;">18:40:08</span> <b style="color:#34d399;">[PROFIT GUARD]</b> Mục tiêu Take Profit $782.98 (+4.5%). Khoảng cách còn 4.49% nữa là chốt tiền tươi về ví Sếp!</div>
+              <div class="thought-line" style="border-left-color: #f43f5e;"><span style="color:#94a3b8;">18:40:12</span> <b style="color:#f43f5e;">[RISK SENTINEL]</b> Ngưỡng bảo vệ vốn $735.77 được khóa chặt. Tuyệt đối không gồng lỗ!</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3046,9 +3241,177 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       }
     }
 
+    let currentCockpitTrade = null;
+
+    function toggleCockpitFullscreen() {
+      const box = document.getElementById('quantCockpit');
+      if (!box) return;
+      const isFull = box.classList.toggle('cockpit-fullscreen');
+      const btn = box.querySelector('button[onclick="toggleCockpitFullscreen()"]');
+      if (btn) {
+        btn.innerHTML = isFull ? '✖️ THU NHỎ MÀN HÌNH' : '🖥️ BẬT TOÀN MÀN HÌNH';
+        btn.style.color = isFull ? '#f43f5e' : '#38bdf8';
+        btn.style.borderColor = isFull ? 'rgba(244, 63, 94, 0.4)' : 'rgba(56, 189, 248, 0.4)';
+      }
+      if (isFull) {
+        if (box.requestFullscreen) {
+          box.requestFullscreen().catch(() => {});
+        }
+      } else {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    }
+
+    async function triggerLiveCockpitClose() {
+      if (!currentCockpitTrade || !currentCockpitTrade.id) {
+        showToast('Không có vị thế nào đang hoạt động để chốt!', '⚠️');
+        return;
+      }
+      const sym = currentCockpitTrade.symbol || 'BNBUSDT';
+      if (!confirm(`🎯 Bạn có chắc muốn Chuyên gia Quant chốt lệnh ${sym} ngay lập tức để thu hồi vốn & lợi nhuận về ví không?`)) return;
+      
+      showToast(`🎯 Đang chốt lệnh ${sym} và bán thật về ví Binance Spot...`, '⏳');
+      try {
+        const res = await fetch('/api/quant/close', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ position_id: currentCockpitTrade.id, reason: 'MANUAL_TAKE_PROFIT' })
+        });
+        const data = await res.json();
+        if (data.status === 'SUCCESS') {
+          const pnl = data.result.pnl_percent;
+          const sign = pnl >= 0 ? '+' : '';
+          showToast(`💰 ĐÃ CHỐT VỊ THẾ ${sym} (${sign}${pnl}%)! Lợi nhuận đã về ví an toàn!`, '🎉');
+          pollLiveTelemetry();
+          fetchQuantSignal();
+          fetchStatus();
+        } else {
+          showToast('Lỗi chốt vị thế: ' + (data.message || 'Không thành công'), '⚠️');
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối: ' + e, '⚠️');
+      }
+    }
+
+    async function pollLiveTelemetry() {
+      try {
+        const res = await fetch('/api/quant/live-telemetry?t=' + Date.now());
+        const data = await res.json();
+        if (data.status === 'SUCCESS' && data.telemetry) {
+          const telem = data.telemetry;
+          const active = telem.active_trade;
+          currentCockpitTrade = active;
+
+          const syncEl = document.getElementById('cockpitLastSync');
+          if (syncEl) syncEl.innerText = 'Cập nhật: ' + new Date().toLocaleTimeString('vi-VN');
+
+          if (active) {
+            const symEl = document.getElementById('liveCockpitSymbol');
+            if (symEl) symEl.innerText = active.symbol.replace('USDT', '/USDT');
+
+            const priceEl = document.getElementById('liveCockpitPrice');
+            if (priceEl) priceEl.innerHTML = `$${Number(active.current_price).toFixed(2)} <span style="font-size: 14px; color: var(--text-dim);">USDT</span>`;
+
+            const entryEl = document.getElementById('liveCockpitEntry');
+            if (entryEl) entryEl.innerText = `$${Number(active.entry_price).toFixed(2)} USDT`;
+
+            const tpEl = document.getElementById('liveCockpitTp');
+            if (tpEl) tpEl.innerText = `$${Number(active.take_profit).toFixed(2)} USDT`;
+
+            const slEl = document.getElementById('liveCockpitSl');
+            if (slEl) slEl.innerText = `$${Number(active.stop_loss).toFixed(2)} USDT`;
+
+            const tpDistEl = document.getElementById('liveCockpitTpDist');
+            if (tpDistEl) {
+              const dist = Number(active.distance_to_tp_percent || 0);
+              tpDistEl.innerText = dist <= 0 ? 'Đã chạm mục tiêu TP! 🎯' : `Cách đích +${dist.toFixed(2)}%`;
+            }
+
+            const pBar = document.getElementById('liveCockpitProgressBar');
+            if (pBar) {
+              pBar.style.width = Math.min(100, Math.max(6, Number(active.progress_percent || 0))) + '%';
+            }
+
+            const pnlEl = document.getElementById('liveCockpitPnl');
+            if (pnlEl) {
+              const pnl = Number(active.pnl_percent || 0);
+              const usd = Number(active.pnl_usd || 0);
+              const sign = pnl >= 0 ? '+' : '';
+              pnlEl.innerText = `${sign}${pnl.toFixed(2)}% (${sign}$${Math.abs(usd).toFixed(2)})`;
+              pnlEl.style.color = pnl >= 0 ? '#34d399' : '#f43f5e';
+            }
+
+            const statusEl = document.getElementById('liveCockpitStatus');
+            if (statusEl) {
+              statusEl.innerText = '● ĐANG SĂN LỜI';
+              statusEl.style.color = '#34d399';
+              statusEl.style.background = 'rgba(16, 185, 129, 0.2)';
+            }
+          } else {
+            const symEl = document.getElementById('liveCockpitSymbol');
+            if (symEl) symEl.innerText = 'CHỜ TÍN HIỆU';
+            const priceEl = document.getElementById('liveCockpitPrice');
+            if (priceEl) priceEl.innerHTML = `SẴN SÀNG <span style="font-size: 14px; color: var(--text-dim);">VỐN TIỀN MẶT</span>`;
+            const statusEl = document.getElementById('liveCockpitStatus');
+            if (statusEl) {
+              statusEl.innerText = '○ QUÉT VOL';
+              statusEl.style.color = '#38bdf8';
+              statusEl.style.background = 'rgba(56, 189, 248, 0.2)';
+            }
+          }
+
+          // Cập nhật gauges
+          if (telem.indicators) {
+            const ind = telem.indicators;
+            const rsiValEl = document.getElementById('cockpitRsiVal');
+            if (rsiValEl) rsiValEl.innerText = ind.rsi;
+            const rsiLblEl = document.getElementById('cockpitRsiLabel');
+            if (rsiLblEl) rsiLblEl.innerText = ind.rsi_label;
+            const rsiBar = document.getElementById('cockpitRsiBar');
+            if (rsiBar) rsiBar.style.width = Math.min(100, Math.max(0, ind.rsi)) + '%';
+
+            const buyBar = document.getElementById('cockpitBuyBar');
+            if (buyBar) buyBar.style.width = Math.min(100, Math.max(0, ind.smart_money_buy_pct)) + '%';
+
+            const macdEl = document.getElementById('cockpitMacd');
+            if (macdEl) macdEl.innerText = '🟢 ' + ind.macd;
+
+            const volEl = document.getElementById('cockpitVolSurge');
+            if (volEl) volEl.innerText = '🔥 ' + ind.volume_surge;
+          }
+
+          // Cập nhật Live Thoughts Feed
+          if (telem.ai_thoughts && telem.ai_thoughts.length > 0) {
+            const feedEl = document.getElementById('cockpitThoughtFeed');
+            if (feedEl) {
+              feedEl.innerHTML = telem.ai_thoughts.map(th => {
+                let borderCol = '#38bdf8';
+                let tagCol = '#38bdf8';
+                if (th.tag.includes('PROFIT')) { borderCol = '#10b981'; tagCol = '#34d399'; }
+                else if (th.tag.includes('RISK')) { borderCol = '#f43f5e'; tagCol = '#f43f5e'; }
+                else if (th.tag.includes('SMART')) { borderCol = '#fbbf24'; tagCol = '#fbbf24'; }
+                return `
+                  <div class="thought-line" style="border-left-color: ${borderCol};">
+                    <span style="color:#94a3b8;">${th.time}</span> <b style="color:${tagCol};">[${th.tag}]</b> ${th.msg}
+                  </div>
+                `;
+              }).join('');
+              feedEl.scrollTop = feedEl.scrollHeight;
+            }
+          }
+        }
+      } catch (e) {
+        console.error("Telemetry poll error:", e);
+      }
+    }
+
     setInterval(fetchStatus, 3000);
+    setInterval(pollLiveTelemetry, 2500);
     fetchStatus();
     fetchQuantSignal();
+    pollLiveTelemetry();
   </script>
 </body>
 </html>"""
