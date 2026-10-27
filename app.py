@@ -938,72 +938,83 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
 
   <!-- 1-CLICK POST MODAL POPUP -->
   <div class="modal-overlay" id="postModal" onclick="handleBackdropClick(event)">
-    <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-content" onclick="event.stopPropagation()" style="max-width: 660px; border: 1px solid rgba(245, 158, 11, 0.4); box-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 35px rgba(245, 158, 11, 0.15);">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
         <div>
-          <div style="font-size: 17px; font-weight: 800; color: #fbbf24;">🚀 1-CLICK POST (YOUTUBE SHORTS + TIKTOK)</div>
-          <div style="font-size: 12px; color: #34d399; margin-top: 4px; font-weight: 700;">✅ ĐÃ TỰ ĐỘNG SAO CHÉP CAPTION VÀO BỘ NHỚ (CLIPBOARD)!</div>
+          <div style="font-size: 18px; font-weight: 800; color: #fbbf24; display: flex; align-items: center; gap: 8px;">
+            <span>⚡ TRẠM ĐĂNG 1 CHẠM (TIKTOK & YOUTUBE SHORTS)</span>
+          </div>
+          <div style="font-size: 12.5px; color: #34d399; margin-top: 4px; font-weight: 700;">
+            ✅ ĐÃ TẢI FILE VIDEO VỀ MÁY & MỞ SẴN 2 TAB STUDIO!
+          </div>
         </div>
         <button onclick="closePostModal()" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 10px; font-weight: 700;" title="Đóng cửa sổ (Esc)">✕</button>
       </div>
 
-      <!-- CHỌN NHANH NGÔN NGỮ CAPTION VÀ COPY -->
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-        <div style="display: flex; gap: 6px;">
-          <button class="tab-btn active" id="modalLangViBtn" onclick="switchModalCaptionLang('vi')">🇻🇳 Bản Tiếng Việt</button>
-          <button class="tab-btn" id="modalLangEnBtn" onclick="switchModalCaptionLang('en')">🇺🇸 Bản English (USD)</button>
-        </div>
-        <button class="btn btn-outline" style="padding: 4px 10px; font-size: 11px; color: #fbbf24; border-color: rgba(245, 158, 11, 0.4);" onclick="copyModalCaption()">
-          📋 Sao Chép Lại
-        </button>
+      <!-- HƯỚNG DẪN 3 BƯỚC SIÊU NHANH -->
+      <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; color: #f8fafc; line-height: 1.6;">
+        <span style="color: #34d399; font-weight: 800;">🎯 3 Bước Thao Tác Kéo Thả (15 Giây):</span><br>
+        1. 📁 <b>File video:</b> Đang tải về (xem ở thanh tải xuống trình duyệt hoặc thư mục Downloads).<br>
+        2. 🌐 <b>2 Tab Studio:</b> Trình duyệt đã mở sẵn <b>TikTok Studio</b> và <b>YouTube Studio</b>.<br>
+        3. 📋 <b>Kéo & Dán:</b> Kéo file video thả vào 2 tab, dán tiêu đề/caption (đã tự động copy) ➔ Bấm <b>Đăng</b>!
       </div>
 
-      <div style="background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 16px; font-size: 12px; color: var(--text-muted); max-height: 110px; overflow-y: auto;" id="modalCaptionBox">
+      <!-- PHẦN 1: KÊNH TIKTOK -->
+      <div style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+          <div style="font-weight: 800; color: #38bdf8; font-size: 13.5px; display: flex; align-items: center; gap: 6px;">
+            <span>🎵 1. KÊNH TIKTOK STUDIO</span>
+            <span class="badge-pill" style="font-size: 9.5px; background: rgba(56, 189, 248, 0.2); color: #38bdf8;">ĐÃ TỰ ĐỘNG COPY SẴN</span>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" onclick="copyModalField('tt')">
+              📋 Sao Chép Lại
+            </button>
+            <a class="btn btn-cyan" id="btnModalTt" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" style="padding: 5px 12px; font-size: 11.5px; text-decoration: none;">
+              Sang Tab TikTok ↗
+            </a>
+          </div>
+        </div>
+        <div id="modalBoxTt" style="background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12px; color: #cbd5e1; max-height: 85px; overflow-y: auto; white-space: pre-wrap; font-family: -apple-system, sans-serif;"></div>
       </div>
 
-      <!-- 1. KHUNG TỰ ĐỘNG ĐĂNG 100% QUA WEBHOOK CLOUD -->
-      <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 14px; margin-bottom: 14px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <span style="font-size: 11.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase;">☁️ AUTO-POST 24/7 (MAKE.COM / ZAPIER):</span>
-          <span class="badge-pill" style="font-size: 9.5px; padding: 2px 8px; background: rgba(56, 189, 248, 0.2); color: #38bdf8;">ĐĂNG TỰ ĐỘNG KHÔNG CẦN BẬT MÁY</span>
+      <!-- PHẦN 2: KÊNH YOUTUBE SHORTS -->
+      <div style="background: rgba(244, 63, 94, 0.06); border: 1px solid rgba(244, 63, 94, 0.35); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+          <div style="font-weight: 800; color: #f43f5e; font-size: 13.5px; display: flex; align-items: center; gap: 6px;">
+            <span>🔴 2. KÊNH YOUTUBE SHORTS STUDIO</span>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; color: #f43f5e; border-color: rgba(244, 63, 94, 0.4);" onclick="copyModalField('yt-title')">
+              📋 Copy Tiêu Đề
+            </button>
+            <button class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; color: #f43f5e; border-color: rgba(244, 63, 94, 0.4);" onclick="copyModalField('yt-desc')">
+              📋 Copy Mô Tả
+            </button>
+            <a class="btn btn-outline" id="btnModalYt" href="https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud" target="_blank" style="padding: 5px 12px; font-size: 11.5px; color: #f43f5e; border-color: rgba(244, 63, 94, 0.4); text-decoration: none;">
+              Sang Tab YouTube ↗
+            </a>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-          <input type="text" id="modalWebhookInput" placeholder="Dán link Webhook Make.com (https://hook.eu2.make.com/...)" style="margin-bottom: 0; font-size: 12px; flex: 1; background: rgba(0,0,0,0.6); border: 1px solid rgba(56, 189, 248, 0.4);">
-          <button class="btn btn-gold" id="btnModalDispatchWh" style="padding: 10px 16px; font-size: 12.5px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);" onclick="triggerDispatchWebhookCurrent()">
-            🚀 BẮN ĐĂNG NGAY
-          </button>
-        </div>
-        <div style="font-size: 11px; color: var(--text-dim); line-height: 1.4;">
-          💡 Khi có link Webhook: Video + Tiêu đề + Kịch bản sẽ tự động chuyển sang Make.com để đăng thẳng lên YouTube & TikTok 24/7!
-        </div>
+        <div id="modalBoxYt" style="background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12px; color: #cbd5e1; max-height: 85px; overflow-y: auto; white-space: pre-wrap; font-family: -apple-system, sans-serif;"></div>
       </div>
 
-      <!-- 2. KHUNG DỰ PHÒNG: MỞ NHANH TRÊN MÁY -->
-      <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
-        <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Hoặc mở trực tiếp phòng đăng trên Cốc Cốc:</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-          <a class="btn btn-outline" id="btnModalYt" style="text-align: center; padding: 10px 8px; font-size: 12px; font-weight: 700; color: #f43f5e; border-color: rgba(244, 63, 94, 0.4); text-decoration: none;" href="https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud" target="_blank">
-            🔴 Kênh YouTube Studio ↗
-          </a>
-          <a class="btn btn-outline" id="btnModalTt" style="text-align: center; padding: 10px 8px; font-size: 12px; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); text-decoration: none;" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank">
-            🎵 Kênh TikTok Studio ↗
-          </a>
-        </div>
+      <!-- FOOTER NÚT ĐÓNG & TẢI LẠI -->
+      <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); flex-wrap: wrap; gap: 8px;">
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-outline" style="flex: 1; padding: 8px; font-size: 11.5px; color: #fbbf24; border-color: rgba(245, 158, 11, 0.35);" onclick="triggerAutoOpenCurrent()">
-            📂 Mở File Video Trong Finder
-          </button>
-          <a class="btn btn-outline" id="btnModalDownload" style="flex: 1; text-align: center; padding: 8px; font-size: 11.5px; color: #34d399; border-color: rgba(16, 185, 129, 0.35); text-decoration: none;" href="#" download>
-            ⬇️ Tải MP4 Về Máy
+          <a class="btn btn-outline" id="btnModalDownload" href="#" download style="padding: 7px 14px; font-size: 11.5px; color: #34d399; border-color: rgba(16, 185, 129, 0.35); text-decoration: none;">
+            ⬇️ Tải Lại Video MP4
           </a>
+          <button class="btn btn-outline" style="padding: 7px 14px; font-size: 11.5px; color: #fbbf24; border-color: rgba(245, 158, 11, 0.35);" onclick="triggerAutoOpenCurrent()">
+            📂 Mở File Trong Finder
+          </button>
         </div>
-      </div>
-
-      <div style="display: flex; justify-content: center; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
-        <button class="btn btn-outline" style="padding: 8px 24px; font-size: 12px; color: #94a3b8; border-color: rgba(255,255,255,0.2);" onclick="closePostModal()">
-          ✕ Đóng Cửa Sổ
+        <button class="btn btn-outline" style="padding: 7px 22px; font-size: 12px; color: #94a3b8; border-color: rgba(255,255,255,0.2);" onclick="closePostModal()">
+          ✕ Đóng Cửa Sổ (Esc)
         </button>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 
@@ -1381,7 +1392,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       const el = document.getElementById(id);
       if (el) {
         navigator.clipboard.writeText(el.innerText);
-        alert('📋 Đã sao chép nội dung vào Clipboard!');
+        showToast('📋 Đã sao chép nội dung vào Clipboard!', '✅');
       }
     }
 
@@ -1534,83 +1545,111 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       showToast('✅ Đã copy kịch bản! Chỉ cần nhấn Cmd+V (hoặc Ctrl+V) để dán!', '📋');
     }
 
+    function copyModalField(field) {
+      if (!window._currentPostData) return;
+      if (field === 'tt') {
+        navigator.clipboard.writeText(window._currentPostData.ttText);
+        showToast('✅ Đã copy Caption & Hashtags TikTok!', '🎵');
+      } else if (field === 'yt-title') {
+        navigator.clipboard.writeText(window._currentPostData.ytTitle);
+        showToast('✅ Đã copy Tiêu đề YouTube Shorts!', '🔴');
+      } else if (field === 'yt-desc') {
+        navigator.clipboard.writeText(window._currentPostData.ytDesc);
+        showToast('✅ Đã copy Mô tả & Link Bán Hàng YouTube!', '🔴');
+      }
+    }
+
     function oneClickPostPlatforms(vidId, platformMode, lang) {
       const v = (window._allVideos || []).find(item => item.id === vidId) || {};
       const title = v.title || 'Video Viral Kiếm Tiền Online';
       const actualLang = lang || v.language || 'vi';
-
-      currentPostVideoData = { vidId: vidId, lang: actualLang, title: title };
+      const yt = v.youtube || {};
+      const tt = v.tiktok || {};
 
       const ytUrl = (document.getElementById('inputYtUrl') && document.getElementById('inputYtUrl').value.trim()) || 'https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud';
       const ttUrl = (document.getElementById('inputTtUrl') && document.getElementById('inputTtUrl').value.trim()) || 'https://www.tiktok.com/tiktokstudio/upload';
-      const webhook = (document.getElementById('inputWebhookUrl') && document.getElementById('inputWebhookUrl').value.trim()) || 
-                      (document.getElementById('videoWebhookInput') && document.getElementById('videoWebhookInput').value.trim()) || 
-                      (document.getElementById('modalWebhookInput') && document.getElementById('modalWebhookInput').value.trim()) || '';
 
-      // 1. Soạn nội dung kịch bản chuẩn SEO tương ứng theo ngôn ngữ
-      let captionText = "";
-      if (actualLang === 'en') {
-        captionText = `${title}\n\n👉 Download the complete blueprint & AI tools in description / bio:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #makemoneyonline #ai #passiveincome #wealth #finance #business`;
-      } else {
-        captionText = `${title}\n\n👉 Nhận trọn bộ tài liệu & công cụ tự động miễn phí ở Link Bio / Mô tả nhé:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #ai #taichinh #kinhdoanh #congnghe #xuhuong`;
+      // 1. Soạn text chuẩn cho TikTok và YouTube
+      let ttCaption = tt.caption || "";
+      if (!ttCaption) {
+        if (actualLang === 'en') {
+          ttCaption = `${title}\n\n👉 Free AI Toolkit & Masterclass in Bio:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #makemoneyonline #ai #passiveincome #wealth #finance`;
+        } else {
+          ttCaption = `${title}\n\n👉 Nhận trọn bộ tài liệu & công cụ tự động miễn phí ở Link Bio nhé:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #ai #taichinh #kinhdoanh #congnghe #xuhuong`;
+        }
       }
 
+      let ytTitle = yt.title || `${title} #shorts`;
+      let ytDesc = yt.description || "";
+      if (!ytDesc) {
+        ytDesc = `${title}\n\n👉 Nhận trọn bộ tài liệu B2B AI Outreach & Templates tại: https://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #taichinh #xuhuong #ai #reels #kinhdoanh #dautu #congnghe`;
+      }
+      if (yt.tags) {
+        ytDesc += `\n\nTags: ${yt.tags}`;
+      }
+
+      window._currentPostData = {
+        vidId: vidId,
+        title: title,
+        ttText: ttCaption,
+        ytTitle: ytTitle,
+        ytDesc: ytDesc,
+        lang: actualLang
+      };
+
+      // 2. TỰ ĐỘNG TẢI FILE VIDEO MP4 VỀ MÁY TÍNH
       try {
-        navigator.clipboard.writeText(captionText);
+        const dlLink = document.createElement('a');
+        dlLink.href = `/products/videos/${vidId}.mp4`;
+        dlLink.download = `${vidId}.mp4`;
+        document.body.appendChild(dlLink);
+        dlLink.click();
+        setTimeout(() => dlLink.remove(), 1000);
       } catch (e) {}
 
-      // 2. Tự động kích hoạt cơ chế mở phòng đăng + chọn sẵn file trong Finder (Auto-Post macOS)
-      fetch('/api/videos/launch-local-post', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ video_id: vidId, language: actualLang })
-      }).then(res => res.json()).then(d => {
-        if (d.status === 'SUCCESS') {
-          showToast('🚀 Đã chuẩn bị file trong Finder & phòng đăng!', '🎉');
-        }
-      }).catch(e => {});
+      // 3. TỰ ĐỘNG SAO CHÉP CAPTION TIKTOK VÀO CLIPBOARD
+      try {
+        navigator.clipboard.writeText(ttCaption);
+      } catch (e) {}
 
-      // 2b. Nếu có Webhook, tự động bắn sang Webhook (Make/Zapier)
-      if (webhook) {
-        fetch('/api/videos/dispatch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ video_id: vidId, webhook_url: webhook })
-        }).then(res => res.json()).then(d => {
-          if (d.status === 'SUCCESS' || d.status === 'DISPATCHED') {
-            showToast('🎉 ĐÃ TỰ ĐỘNG BẮN SANG MAKE.COM! Video đang được tự động đăng lên YouTube & TikTok 24/7!', '☁️');
-          }
-        }).catch(e => {});
+      // 4. TỰ ĐỘNG MỞ 2 TAB STUDIO TRÊN TRÌNH DUYỆT
+      if (platformMode === 'two' || platformMode === 'all') {
+        window.open(ttUrl, '_blank');
+        window.open(ytUrl, '_blank');
+      } else if (platformMode === 'yt') {
+        window.open(ytUrl, '_blank');
+      } else if (platformMode === 'tt') {
+        window.open(ttUrl, '_blank');
       }
 
-      // 3. Cập nhật và mở Modal popup
-      document.getElementById('modalCaptionBox').innerText = captionText;
+      // 5. CẬP NHẬT GIAO DIỆN MODAL HƯỚNG DẪN KÉO DÁN
+      const boxTt = document.getElementById('modalBoxTt');
+      if (boxTt) boxTt.innerText = ttCaption;
+
+      const boxYt = document.getElementById('modalBoxYt');
+      if (boxYt) boxYt.innerText = `[Tiêu đề]: ${ytTitle}\n\n[Mô tả]:\n${ytDesc}`;
+
+      const btnYt = document.getElementById('btnModalYt');
+      if (btnYt) btnYt.href = ytUrl;
+
+      const btnTt = document.getElementById('btnModalTt');
+      if (btnTt) btnTt.href = ttUrl;
+
       const downloadBtn = document.getElementById('btnModalDownload');
       if (downloadBtn) {
         downloadBtn.href = `/products/videos/${vidId}.mp4`;
         downloadBtn.download = `${vidId}.mp4`;
       }
 
-      const modalWhInput = document.getElementById('modalWebhookInput');
-      if (modalWhInput && webhook) {
-        modalWhInput.value = webhook;
-      }
+      // Kích hoạt chuẩn bị file trong Finder (Local macOS)
+      fetch('/api/videos/launch-local-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ video_id: vidId, language: actualLang })
+      }).catch(e => {});
 
-      // Cập nhật tab ngôn ngữ modal
-      const btnVi = document.getElementById('modalLangViBtn');
-      const btnEn = document.getElementById('modalLangEnBtn');
-      if (actualLang === 'en') {
-        if (btnEn) btnEn.classList.add('active');
-        if (btnVi) btnVi.classList.remove('active');
-      } else {
-        if (btnVi) btnVi.classList.add('active');
-        if (btnEn) btnEn.classList.remove('active');
-      }
-
-      updatePostLinks(ytUrl, ttUrl);
       openPostModal();
-
-      showToast('Đã copy kịch bản & mở bảng đăng YouTube + TikTok!', '🚀');
+      showToast('🎉 ĐÃ TẢI VIDEO + COPY CAPTION + MỞ 2 TAB STUDIO! Kéo file video vào và Ctrl+V dán nhé!', '🚀');
     }
 
     function openPostModal() {
@@ -1977,7 +2016,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
               <!-- NÚT ĐĂNG 1-CLICK DUY NHẤT -->
               <div style="display: flex; gap: 8px;">
                 <button class="btn btn-gold" style="flex: 1; padding: 13px; font-size: 13.5px; font-weight: 800; letter-spacing: 0.3px; box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4); display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="oneClickPostPlatforms('${vidId}', 'two', '${v.language || 'vi'}')">
-                  <span>🚀 BẤM 1 NÚT ĐĂNG CẢ 2 KÊNH (YOUTUBE & TIKTOK)</span>
+                  <span>⚡ ĐĂNG 1 CHẠM: TẢI VIDEO + MỞ TIKTOK & YOUTUBE STUDIO</span>
                 </button>
                 <button class="btn btn-outline" style="padding: 12px 14px; font-size: 12px; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" title="Đổi sang kịch bản ngôn ngữ còn lại" onclick="oneClickPostPlatforms('${vidId}', 'two', '${isEn ? 'vi' : 'en'}')">
                   🌐 ${isEn ? 'VN 🇻🇳' : 'EN 🇺🇸'}
