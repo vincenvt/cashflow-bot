@@ -641,6 +641,14 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
             self.send_json_response({"status": "SUCCESS", "settings": saved})
             return
 
+        elif path == "/api/auth/verify-pin":
+            entered_pin = str(body.get("pin", "")).strip()
+            if entered_pin == "2190":
+                self.send_json_response({"status": "SUCCESS", "message": "Mã PIN chính xác, mở khóa thành công!"})
+            else:
+                self.send_json_response({"status": "ERROR", "message": "Sai mã PIN bảo vệ!"}, code=401)
+            return
+
         elif path == "/api/invest-now":
             amount = float(body.get("amount", 15.0))
             is_real = body.get("is_real", False)
@@ -1138,9 +1146,102 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 35px rgba(245, 158, 11, 0.25);
       position: relative;
     }
+
+    /* SECURITY PIN LOCK OVERLAY */
+    .pin-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.4);
+      background: rgba(255, 255, 255, 0.05);
+      transition: all 0.2s ease;
+    }
+    .pin-dot.filled {
+      background: #38bdf8;
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px #38bdf8;
+      transform: scale(1.15);
+    }
+    .pin-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 13px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .pin-btn:hover, .pin-btn:active {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: #38bdf8;
+      color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .pin-func {
+      font-size: 15px;
+      color: var(--text-dim);
+    }
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .pin-shake {
+      animation: pinShake 0.4s ease;
+    }
   </style>
 </head>
 <body id="top">
+  <!-- MÀN HÌNH KHÓA BẢO MẬT MÃ PIN (PIN LOCK OVERLAY) -->
+  <div id="securityPinOverlay" style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at center, #0b1329 0%, #030712 100%); z-index: 99999999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
+    <div id="pinBoxContent" style="background: rgba(15, 23, 42, 0.95); border: 2px solid rgba(56, 189, 248, 0.45); border-radius: 24px; padding: 32px 28px; max-width: 400px; width: 100%; box-shadow: 0 0 50px rgba(56, 189, 248, 0.2), 0 20px 60px rgba(0,0,0,0.9); text-align: center; position: relative;">
+      
+      <!-- ICON KHÓA PHÁT SÁNG -->
+      <div style="width: 68px; height: 68px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; box-shadow: 0 0 25px rgba(56, 189, 248, 0.4);">
+        <span style="font-size: 32px;" id="lockIconAnim">🔐</span>
+      </div>
+
+      <div style="font-size: 20px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px; margin-bottom: 6px;">
+        TRẠM ĐIỀU HÀNH BẢO MẬT VIP
+      </div>
+      <div style="font-size: 12.5px; color: var(--text-dim); margin-bottom: 22px;">
+        Hệ thống được khóa an toàn. Nhập <b style="color: #38bdf8;">Mã PIN 4 số của Sếp</b> để truy cập:
+      </div>
+
+      <!-- HIỂN THỊ 4 Ô CHẤM PIN -->
+      <div style="display: flex; justify-content: center; gap: 16px; margin-bottom: 20px;" id="pinDotsContainer">
+        <div class="pin-dot" id="pindot-0"></div>
+        <div class="pin-dot" id="pindot-1"></div>
+        <div class="pin-dot" id="pindot-2"></div>
+        <div class="pin-dot" id="pindot-3"></div>
+      </div>
+
+      <!-- BÀN PHÍM SỐ CẢM ỨNG (KEYPAD 0-9) -->
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 270px; margin: 0 auto 16px;">
+        <button class="pin-btn" onclick="pressPinDigit('1')">1</button>
+        <button class="pin-btn" onclick="pressPinDigit('2')">2</button>
+        <button class="pin-btn" onclick="pressPinDigit('3')">3</button>
+        <button class="pin-btn" onclick="pressPinDigit('4')">4</button>
+        <button class="pin-btn" onclick="pressPinDigit('5')">5</button>
+        <button class="pin-btn" onclick="pressPinDigit('6')">6</button>
+        <button class="pin-btn" onclick="pressPinDigit('7')">7</button>
+        <button class="pin-btn" onclick="pressPinDigit('8')">8</button>
+        <button class="pin-btn" onclick="pressPinDigit('9')">9</button>
+        <button class="pin-btn pin-func" onclick="clearPinInput()">C</button>
+        <button class="pin-btn" onclick="pressPinDigit('0')">0</button>
+        <button class="pin-btn pin-func" onclick="backspacePinInput()">⌫</button>
+      </div>
+
+      <div id="pinErrorMsg" style="font-size: 12px; color: #f43f5e; font-weight: 700; height: 18px; margin-bottom: 12px;"></div>
+
+      <button class="btn btn-gold" id="btnUnlockPin" onclick="submitPinUnlock()" style="width: 100%; padding: 12px; font-size: 13.5px; font-weight: 800; border-radius: 10px;">
+        🔓 XÁC NHẬN MỞ KHÓA
+      </button>
+    </div>
+  </div>
   <!-- TOAST NOTIFICATION -->
   <div class="toast-box" id="globalToast">
     <span id="toastIcon" style="font-size: 18px;">✨</span>
@@ -1325,6 +1426,9 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
           <div class="pulse-dot" style="background: #38bdf8; box-shadow: 0 0 10px #38bdf8;"></div>
           <span id="autoProductBadgeText">AUTO-SẢN XUẤT (30P): 30:00</span>
         </div>
+        <button class="btn btn-outline" onclick="lockDashboardManually()" style="padding: 6px 14px; font-size: 11.5px; border-color: rgba(244, 63, 94, 0.45); color: #f43f5e; display: flex; align-items: center; gap: 6px; cursor: pointer;" title="Khóa bảo mật trang web bằng mã PIN ngay lập tức">
+          <span>🔒 Khóa Trang (PIN)</span>
+        </button>
       </div>
     </header>
 
@@ -3406,6 +3510,131 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
         console.error("Telemetry poll error:", e);
       }
     }
+
+    // ===== BẢO MẬT MÃ PIN (PIN AUTHENTICATION) =====
+    const CORRECT_PIN = "2190";
+    let enteredPin = "";
+
+    function updatePinDots() {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('pindot-' + i);
+        if (dot) {
+          if (i < enteredPin.length) dot.classList.add('filled');
+          else dot.classList.remove('filled');
+        }
+      }
+    }
+
+    function pressPinDigit(d) {
+      if (enteredPin.length < 4) {
+        enteredPin += d;
+        updatePinDots();
+        const errEl = document.getElementById('pinErrorMsg');
+        if (errEl) errEl.innerText = '';
+        if (enteredPin.length === 4) {
+          setTimeout(submitPinUnlock, 180);
+        }
+      }
+    }
+
+    function clearPinInput() {
+      enteredPin = "";
+      updatePinDots();
+      const errEl = document.getElementById('pinErrorMsg');
+      if (errEl) errEl.innerText = '';
+    }
+
+    function backspacePinInput() {
+      if (enteredPin.length > 0) {
+        enteredPin = enteredPin.slice(0, -1);
+        updatePinDots();
+        const errEl = document.getElementById('pinErrorMsg');
+        if (errEl) errEl.innerText = '';
+      }
+    }
+
+    async function submitPinUnlock() {
+      if (enteredPin.length !== 4) {
+        const errEl = document.getElementById('pinErrorMsg');
+        if (errEl) errEl.innerText = 'Vui lòng nhập đủ 4 số PIN!';
+        return;
+      }
+
+      if (enteredPin === CORRECT_PIN) {
+        const icon = document.getElementById('lockIconAnim');
+        const errEl = document.getElementById('pinErrorMsg');
+        if (icon) icon.innerText = '🔓';
+        if (errEl) {
+          errEl.style.color = '#34d399';
+          errEl.innerText = '✔ MÃ PIN ĐÚNG! ĐANG MỞ KHÓA...';
+        }
+        localStorage.setItem('quant_vip_pin_auth', '2190');
+        sessionStorage.setItem('quant_vip_pin_auth', '2190');
+
+        setTimeout(() => {
+          const overlay = document.getElementById('securityPinOverlay');
+          if (overlay) {
+            overlay.style.transition = 'opacity 0.4s ease';
+            overlay.style.opacity = '0';
+            setTimeout(() => { overlay.style.display = 'none'; }, 400);
+          }
+          showToast('🎉 Đã mở khóa Trạm Điều Hành VIP thành công!', '🔓');
+        }, 400);
+      } else {
+        const box = document.getElementById('pinBoxContent');
+        const errEl = document.getElementById('pinErrorMsg');
+        if (box) {
+          box.classList.add('pin-shake');
+          setTimeout(() => { box.classList.remove('pin-shake'); }, 400);
+        }
+        if (errEl) {
+          errEl.style.color = '#f43f5e';
+          errEl.innerText = '⚠️ SAI MÃ PIN! VUI LÒNG NHẬP LẠI';
+        }
+        setTimeout(() => {
+          clearPinInput();
+        }, 600);
+      }
+    }
+
+    function lockDashboardManually() {
+      localStorage.removeItem('quant_vip_pin_auth');
+      sessionStorage.removeItem('quant_vip_pin_auth');
+      clearPinInput();
+      const overlay = document.getElementById('securityPinOverlay');
+      if (overlay) {
+        overlay.style.display = 'flex';
+        overlay.style.opacity = '1';
+      }
+      showToast('🔒 Đã khóa màn hình điều hành!', '🛡️');
+    }
+
+    function checkInitialPinAuth() {
+      const auth = localStorage.getItem('quant_vip_pin_auth') || sessionStorage.getItem('quant_vip_pin_auth');
+      const overlay = document.getElementById('securityPinOverlay');
+      if (auth === CORRECT_PIN) {
+        if (overlay) overlay.style.display = 'none';
+      } else {
+        if (overlay) overlay.style.display = 'flex';
+      }
+    }
+
+    window.addEventListener('keydown', function(e) {
+      const overlay = document.getElementById('securityPinOverlay');
+      if (overlay && overlay.style.display !== 'none') {
+        if (e.key >= '0' && e.key <= '9') {
+          pressPinDigit(e.key);
+        } else if (e.key === 'Backspace') {
+          backspacePinInput();
+        } else if (e.key === 'Enter') {
+          submitPinUnlock();
+        } else if (e.key === 'Escape') {
+          clearPinInput();
+        }
+      }
+    });
+
+    checkInitialPinAuth();
 
     setInterval(fetchStatus, 3000);
     setInterval(pollLiveTelemetry, 2500);
