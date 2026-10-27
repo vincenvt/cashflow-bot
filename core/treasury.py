@@ -38,6 +38,26 @@ class TreasuryManager:
             "net_system_profit": round(row["total_revenue"] - row["total_api_cost"], 2)
         }
 
+    def deposit_capital(self, amount: float, description: str = "Chủ cấp vốn bổ sung cho Bot") -> Dict[str, Any]:
+        """Chủ cấp vốn thêm vào ngân khố để mở rộng hạn mức đầu tư và sản xuất."""
+        conn = get_connection()
+        cursor = conn.cursor()
+        now = datetime.utcnow().isoformat()
+        cursor.execute("""
+            UPDATE treasury 
+            SET cash_balance = cash_balance + ?, updated_at = ?
+            WHERE id = 1
+        """, (amount, now))
+        cursor.execute("""
+            INSERT INTO transactions (experiment_id, tx_type, amount, description, timestamp)
+            VALUES (NULL, 'CAPITAL_DEPOSIT', ?, ?, ?)
+        """, (amount, description, now))
+        conn.commit()
+        cursor.execute("SELECT cash_balance FROM treasury WHERE id = 1")
+        new_bal = cursor.fetchone()["cash_balance"]
+        conn.close()
+        return {"status": "SUCCESS", "deposited": amount, "new_balance": round(new_bal, 2)}
+
     def allocate_ticket(self, experiment_id: str, amount: Optional[float] = None) -> bool:
         """Cấp 1 vé thử nghiệm vốn cho một ý tưởng kinh doanh."""
         amount = amount or self.config.TICKET_SIZE

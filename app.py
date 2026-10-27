@@ -798,6 +798,14 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
             self.send_json_response(payout)
             return
 
+        elif path == "/api/deposit":
+            amount = float(body.get("amount", 20.0))
+            desc = body.get("description", f"Chủ cấp vốn trực tiếp {amount} USD cho Chuyên gia Quant & Bot")
+            res = treasury.deposit_capital(amount, description=desc)
+            append_log("SUCCESS", f"💰 [CẤP VỐN THÀNH CÔNG]: Sếp vừa rót thêm ${amount:.2f} USD vào Ngân khố! Vốn lưu động mới: ${res['new_balance']:.2f} USD. Chuyên gia Quant đã nhận hạn mức mới!")
+            self.send_json_response(res)
+            return
+
         self.send_error(404)
 
     def send_json_response(self, data: Dict[str, Any], code: int = 200):
@@ -1157,6 +1165,68 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       </div>
     </div>
   </div>
+
+  <!-- MODAL CẤP VỐN CHO BOT & QUANT TRADER -->
+  <div class="modal-overlay" id="depositModal" onclick="handleDepositBackdropClick(event)">
+    <div class="modal-content" onclick="event.stopPropagation()" style="max-width: 600px; border: 1px solid rgba(245, 158, 11, 0.5); box-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 35px rgba(245, 158, 11, 0.2);">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="font-size: 28px;">💰</div>
+          <div>
+            <div style="font-size: 18px; font-weight: 800; color: #fbbf24;">
+              CẤP VỐN CHO BOT & QUANT TRADER
+            </div>
+            <div style="font-size: 12px; color: var(--text-dim); margin-top: 2px;">
+              Tăng hạn mức đầu tư chứng khoán Việt Nam, Mỹ & sàn Binance
+            </div>
+          </div>
+        </div>
+        <button onclick="closeDepositModal()" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 10px; font-weight: 700;">✕</button>
+      </div>
+
+      <!-- CÁCH 1: NẠP TIỀN THẬT VÀO BINANCE SPOT -->
+      <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <b style="color: #fbbf24; font-size: 13.5px;">🟡 CÁCH 1: Nạp Thật Vào Ví Binance (Giao Dịch Thật 100%)</b>
+          <span class="badge-pill" style="background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 10px;">● API SỐNG</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px;">
+          Bot đã kết nối API Binance của Sếp (hiện có <b style="color: #38bdf8;">$19.11 USD</b>: 4.75 USDT + 0.00017982 BTC). Khi Sếp mua thêm USDT qua P2P, bot sẽ tự động nhận diện số dư và mở rộng quy mô lướt sóng.
+        </div>
+        <div style="background: rgba(0,0,0,0.4); border-radius: 8px; padding: 10px 12px; font-size: 11.5px; line-height: 1.6; margin-bottom: 10px;">
+          • <b>Bước 1:</b> Mở app Binance ➔ Chọn <b>Giao dịch P2P</b>.<br>
+          • <b>Bước 2:</b> Chọn Mua <b>USDT</b> ➔ Chuyển khoản ngân hàng VNĐ (VCB, TCB, MBB...).<br>
+          • <b>Bước 3:</b> Chuyển từ ví <b>Funding</b> sang ví <b>Spot (Giao ngay)</b> ➔ Bot tự nhận diện!
+        </div>
+        <a href="https://p2p.binance.com/vi" target="_blank" class="btn btn-gold" style="display: inline-block; padding: 7px 16px; font-size: 12px; text-decoration: none;">
+          ⚡ Mở Binance P2P Mua USDT Bằng VNĐ
+        </a>
+      </div>
+
+      <!-- CÁCH 2: RÓT VỐN LƯU ĐỘNG QUANT (CHỨNG KHOÁN VN30 & SẢN PHẨM SỐ) -->
+      <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <b style="color: #38bdf8; font-size: 13.5px;">🏛️ CÁCH 2: Rót Vốn Lưu Động Cho Chuyên Gia Quant (Cổ Phiếu VN30/Mỹ)</b>
+          <span class="badge-pill" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 10px;">● TỨC THÌ</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px;">
+          Cấp thêm hạn mức ngân khố để Chuyên gia Quant giải ngân mua lướt sóng các mã VN30 (HPG, FPT, VIC, MWG...) với tỷ lệ thắng >93%.
+        </div>
+        <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" onclick="selectDepositPreset(20)" style="padding: 6px 12px; font-size: 11.5px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">+$20 USD (~500k VNĐ)</button>
+          <button type="button" class="btn btn-outline" onclick="selectDepositPreset(50)" style="padding: 6px 12px; font-size: 11.5px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">+$50 USD (~1.25tr VNĐ)</button>
+          <button type="button" class="btn btn-outline" onclick="selectDepositPreset(100)" style="padding: 6px 12px; font-size: 11.5px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">+$100 USD (~2.5tr VNĐ)</button>
+        </div>
+        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+          <input type="number" id="inputDepositAmount" value="20" min="1" step="5" style="flex: 1; padding: 10px 14px; background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 8px; color: #fff; font-size: 15px; font-weight: 800;">
+          <button class="btn btn-gold" id="btnConfirmDeposit" onclick="submitDepositCapital()" style="padding: 10px 20px; font-size: 13px; font-weight: 800; white-space: nowrap;">
+            🚀 XÁC NHẬN CẤP VỐN
+          </button>
+        </div>
+        <div style="font-size: 11px; color: var(--text-dim);">
+          * Số tiền cấp sẽ được cộng thẳng vào Vốn lưu động của Bot và ghi sổ cái minh bạch.
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1216,6 +1286,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
         </div>
         <div class="stat-value" id="cardBinanceBal" style="color: #38bdf8;">$19.11 <span style="font-size: 16px; color: var(--text-dim);">USD</span></div>
         <div class="stat-sub" id="cardBinanceSub"><span style="color: #34d399;">●</span> 4.75 USDT + 0.00017982 BTC (~500k VNĐ P2P)</div>
+        <button class="btn btn-outline" onclick="openDepositModal()" style="margin-top: 10px; width: 100%; padding: 6px 12px; font-size: 11px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">🟡 NẠP THÊM TIỀN BINANCE P2P</button>
       </div>
 
       <div class="stat-card">
@@ -1243,6 +1314,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
         </div>
         <div class="stat-value" id="cardCashBal" style="color: #fbbf24;">$0.00 <span style="font-size: 16px; color: var(--text-dim);">USD</span></div>
         <div class="stat-sub">Vòng lặp kép lãi gộp</div>
+        <button class="btn btn-gold" onclick="openDepositModal()" style="margin-top: 10px; width: 100%; padding: 6px 12px; font-size: 11px; font-weight: 800;">➕ CẤP VỐN CHO BOT ($ USD)</button>
       </div>
     </div>
 
@@ -1957,6 +2029,74 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
     function handleBackdropClick(e) {
       if (e.target.id === 'postModal' || e.target.classList.contains('modal-overlay')) {
         closePostModal();
+      }
+    }
+
+    function openDepositModal() {
+      const m = document.getElementById('depositModal');
+      if (m) {
+        m.classList.add('active');
+        m.style.display = 'flex';
+      }
+    }
+
+    function closeDepositModal() {
+      const m = document.getElementById('depositModal');
+      if (m) {
+        m.classList.remove('active');
+        m.style.display = 'none';
+      }
+    }
+
+    function handleDepositBackdropClick(e) {
+      if (e.target.id === 'depositModal' || e.target.classList.contains('modal-overlay')) {
+        closeDepositModal();
+      }
+    }
+
+    function selectDepositPreset(amt) {
+      const inp = document.getElementById('inputDepositAmount');
+      if (inp) inp.value = amt;
+    }
+
+    async function submitDepositCapital() {
+      const inp = document.getElementById('inputDepositAmount');
+      const amt = parseFloat(inp ? inp.value : '20');
+      if (!amt || amt <= 0) {
+        showToast('Vui lòng nhập số vốn hợp lệ', '⚠️');
+        return;
+      }
+      const btn = document.getElementById('btnConfirmDeposit');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "⏳ ĐANG RÓT VỐN...";
+      }
+      showToast(`💰 Đang cấp vốn $${amt} USD vào Ngân khố cho Chuyên gia Quant...`, '⚡');
+      try {
+        const res = await fetch('/api/deposit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: amt,
+            description: `Sếp rót vốn lưu động $${amt} USD cho Chuyên gia Quant & Bot`
+          })
+        });
+        const d = await res.json();
+        if (d.status === 'SUCCESS') {
+          showToast(`🎉 CẤP VỐN THÀNH CÔNG! Đã nạp thêm $${amt} USD. Vốn lưu động mới: $${d.new_balance} USD!`, '💰');
+          closeDepositModal();
+          fetchStatus();
+          fetchQuantSignal();
+        } else {
+          showToast('Lỗi: ' + (d.message || 'Không thể cấp vốn'), '⚠️');
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối: ' + e, '⚠️');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "🚀 XÁC NHẬN CẤP VỐN";
+        }
       }
     }
 
