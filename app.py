@@ -347,7 +347,20 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
                     with urllib.request.urlopen(req, timeout=5) as resp:
                         results["urls"][u] = f"OK {resp.status}: {resp.read().decode('utf-8')[:60]}"
                 except Exception as e:
-                    results["urls"][u] = f"FAIL: {e}"
+                    body = ""
+                    headers_str = ""
+                    if hasattr(e, "read"):
+                        try:
+                            body = e.read().decode("utf-8", errors="ignore")
+                        except Exception:
+                            pass
+                    if hasattr(e, "headers"):
+                        headers_str = str(dict(e.headers))
+                    results["urls"][u] = {
+                        "error": str(e),
+                        "body": body,
+                        "headers": headers_str
+                    }
             self.wfile.write(json.dumps(results, indent=2).encode("utf-8"))
             return
 
