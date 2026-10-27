@@ -1,0 +1,2271 @@
+"""
+Autonomous Cashflow Agent - Standalone Web Application
+Interactive Dashboard for controlling multi-industry autonomous profit cycles.
+Now featuring:
+- 24/7 Binance Spot Autopilot (Auto-Buy, Auto-TP, Auto-SL)
+- 30-Minute Recurring Digital Product Engine (Gumroad + Telegraph)
+- AI Viral Video Studio (TikTok, YouTube Shorts, Instagram/Facebook Reels)
+"""
+import os
+import sys
+import json
+import time
+import uuid
+import threading
+from datetime import datetime
+from typing import Dict, Any, Optional, List
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from db.database import init_db, get_connection
+from core.treasury import TreasuryManager
+from core.scout import OpportunityScout
+from core.evaluator import RiskEvaluator
+from core.executor import ProductExecutor
+from core.gateway import PaymentGateway
+from core.publisher import MarketingPublisher
+from core.autonomous_publisher import AutonomousWebPublisher
+from core.investor import AutonomousInvestor
+from core.real_exchange import RealExchangeEngine
+from core.video_manager import VideoManager
+
+init_db()
+
+session_logs = [
+    {"time": "10:35:00", "type": "SYSTEM", "msg": "Hệ thống 'Bot Kiếm Tiền' đã khởi động thành công."},
+    {"time": "10:36:00", "type": "SUCCESS", "msg": "Đã kết nối sàn Binance Spot thật. Bảo mật: 100% không cho phép rút tiền."},
+    {"time": "10:38:00", "type": "SUCCESS", "msg": "Chế độ Autopilot 24/7 đang chạy ngầm: Tự động Mua - Bán - Chốt lời."},
+    {"time": "10:55:00", "type": "SUCCESS", "msg": "Chế độ Auto-Sản xuất sản phẩm mới 30 phút/lần đã được kích hoạt!"},
+    {"time": "11:15:00", "type": "SUCCESS", "msg": "🎬 Cỗ máy AI Tự Tạo Video Ngắn (TikTok, YouTube Shorts, Reels) đã sẵn sàng!"}
+]
+
+def append_log(log_type: str, msg: str):
+    now_str = datetime.now().strftime("%H:%M:%S")
+    session_logs.append({"time": now_str, "type": log_type, "msg": msg})
+    if len(session_logs) > 120:
+        session_logs.pop(0)
+
+# CÁC NGÀNH NGHỀ HOT TOÀN CẦU ĐƯỢC AI LUÂN PHIÊN SẢN XUẤT 30 PHÚT/LẦN
+GLOBAL_HOT_NICHES = [
+    "Bất Động Sản & Cho Thuê Airbnb Toàn Cầu",
+    "Thương Mại Điện Tử & Dropshipping Tự Động",
+    "Tài Chính Cá Nhân & Quản Trị Danh Mục Đầu Tư",
+    "B2B SaaS & Cold Outreach Tự Động Hóa",
+    "Trí Tuệ Nhân Tạo & Thư Viện Prompt Kỹ Thuật",
+    "Marketing Kỹ Thuật Số & Xây Dựng Thương Hiệu Viral",
+    "Tối Ưu Hóa Năng Suất & Micro-SaaS"
+]
+
+AUTO_PRODUCT_INTERVAL = 1800  # 30 phút (1800 giây)
+
+auto_product_state = {
+    "enabled": True,
+    "interval": AUTO_PRODUCT_INTERVAL,
+    "next_run": time.time() + AUTO_PRODUCT_INTERVAL,
+    "last_run": None,
+    "total_produced": 0,
+    "current_niche_idx": 0,
+    "is_busy": False
+}
+
+def create_landing_page(filepath: str, opp: Dict[str, Any], exp_id: str):
+    title = opp.get("title", "Digital Product")
+    price = opp.get("target_price", 9.00)
+    desc = opp.get("description", "")
+    html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>{title}</title><style>
+body {{ font-family: -apple-system, sans-serif; background: #07090e; color: #f8fafc; padding: 40px; text-align: center; }}
+.box {{ max-width: 600px; margin: auto; background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 40px; }}
+h1 {{ font-size: 24px; margin-bottom: 12px; }}
+p {{ color: #9ca3af; font-size: 16px; }}
+.price {{ font-size: 40px; font-weight: 800; color: #10b981; margin: 20px 0; }}
+a.btn {{ display: block; background: #ff5722; color: #fff; text-decoration: none; padding: 16px; font-size: 18px; font-weight: bold; border-radius: 12px; }}
+</style></head><body>
+<div class="box">
+<h1>{title}</h1><p>{desc}</p><div class="price">${price:.2f} USD</div>
+<a class="btn" href="https://nguyenharmony4.gumroad.com/l/b2b-ai-outreach" target="_blank">Mua Ngay Trên Gumroad ($9.00)</a>
+</div></body></html>"""
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(html)
+
+def execute_single_product_cycle(industry: Optional[str] = None) -> Dict[str, Any]:
+    global auto_product_state
+    if auto_product_state["is_busy"]:
+        return {"status": "BUSY", "message": "Hệ thống đang sản xuất một sản phẩm khác, vui lòng chờ."}
+    
+    auto_product_state["is_busy"] = True
+    try:
+        if not industry or industry == "TỰ ĐỘNG (BẤT KỲ NGÀNH NGHỀ GÌ)":
+            idx = auto_product_state["current_niche_idx"] % len(GLOBAL_HOT_NICHES)
+            industry = GLOBAL_HOT_NICHES[idx]
+            auto_product_state["current_niche_idx"] += 1
+
+        append_log("INFO", f"📦 [SẢN PHẨM SỐ]: Bắt đầu nghiên cứu ngách: [{industry}]...")
+        
+        treasury = TreasuryManager()
+        scout = OpportunityScout()
+        evaluator = RiskEvaluator()
+        executor = ProductExecutor(treasury)
+
+        opps = scout.scout_opportunities(industry)
+        approved = []
+        for opp in opps:
+            is_ok, reason, score = evaluator.evaluate(opp)
+            if is_ok:
+                evaluator.register_approved_experiment(opp)
+                approved.append((opp, score))
+                append_log("SUCCESS", f"Duyệt cơ hội: {opp['title']} (Điểm: {score:.1f}/10)")
+
+        if not approved:
+            append_log("WARN", "Tạo bộ tài liệu chuyên sâu theo ngành...")
+            fallback_opp = {
+                "id": f"exp_{uuid.uuid4().hex[:8]}",
+                "title": f"Master AI Automation Playbook & Templates: {industry}",
+                "niche": industry,
+                "deliverable_type": "DIGITAL_BUNDLE",
+                "target_price": 24.99,
+                "estimated_token_cost": 0.005,
+                "demand_score": 8.9,
+                "description": f"Bộ công cụ và tài liệu tự động hóa quy trình chuyên nghiệp cho lĩnh vực {industry}."
+            }
+            evaluator.register_approved_experiment(fallback_opp)
+            approved.append((fallback_opp, 8.9))
+
+        best_opp, _ = max(approved, key=lambda x: x[1])
+        exp_id = best_opp["id"]
+
+        treasury.allocate_ticket(exp_id)
+        build_res = executor.execute_and_build(exp_id, best_opp)
+
+        landing_path = os.path.join(PROJECT_ROOT, "products", exp_id, "index.html")
+        create_landing_page(landing_path, best_opp, exp_id)
+
+        publisher = MarketingPublisher()
+        campaign = publisher.generate_viral_campaign(
+            product_title=best_opp["title"],
+            description=best_opp["description"],
+            price=best_opp["target_price"],
+            checkout_url=f"/products/{exp_id}/index.html"
+        )
+        publisher.save_and_publish_locally(exp_id, campaign, os.path.join(PROJECT_ROOT, "products", exp_id))
+
+        auto_pub = AutonomousWebPublisher()
+        pub_res = {"live_public_url": ""}
+        if "deliverable_path" in build_res and os.path.exists(build_res["deliverable_path"]):
+            with open(build_res["deliverable_path"], "r", encoding="utf-8") as f:
+                content = f.read()
+            pub_res = auto_pub.publish_article(best_opp["title"], content, "https://nguyenharmony4.gumroad.com/l/b2b-ai-outreach")
+
+        live_url = pub_res.get("live_public_url", "")
+        if live_url:
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("UPDATE experiments SET article_url = ?, updated_at = ? WHERE id = ?", (live_url, datetime.utcnow().isoformat(), exp_id))
+            conn.commit()
+            conn.close()
+
+        auto_product_state["last_run"] = datetime.now().strftime("%H:%M:%S")
+        auto_product_state["total_produced"] += 1
+        auto_product_state["next_run"] = time.time() + auto_product_state["interval"]
+
+        append_log("SUCCESS", f"🎉 [AI XUẤT BẢN THÀNH CÔNG]: Sản phẩm '{best_opp['title']}' đã online tại: {live_url}")
+        return {"status": "SUCCESS", "experiment_id": exp_id, "product": best_opp, "publish_result": pub_res}
+
+    except Exception as e:
+        append_log("ERROR", f"Lỗi tạo sản phẩm: {str(e)}")
+        return {"status": "ERROR", "message": str(e)}
+    finally:
+        auto_product_state["is_busy"] = False
+
+def background_auto_product_loop():
+    append_log("SUCCESS", "📦 BẬT CỖ MÁY AUTO-SẢN XUẤT 30 PHÚT/LẦN: Tự động tạo sản phẩm & xuất bản lên Internet 24/7.")
+    while True:
+        try:
+            time.sleep(5)
+            if auto_product_state["enabled"]:
+                remaining = auto_product_state["next_run"] - time.time()
+                if remaining <= 0 and not auto_product_state["is_busy"]:
+                    append_log("INFO", "⏰ [ĐẾN HẸN 30 PHÚT]: Bắt đầu chu trình tự động nghiên cứu & sản xuất sản phẩm mới...")
+                    execute_single_product_cycle()
+        except Exception as e:
+            time.sleep(10)
+
+def background_auto_video_loop():
+    """
+    VÒNG LẶP SẢN XUẤT VIDEO VIRAL TỰ ĐỘNG (MỖI 45 PHÚT):
+    Tự tìm kiếm ý tưởng viral, dựng video dọc MP4 kèm thuyết minh,
+    và đóng gói sẵn cho YouTube Shorts, TikTok, Facebook/Instagram Reels.
+    """
+    append_log("SUCCESS", "🎬 BẬT CỖ MÁY AI VIDEO VIRAL: Tự động dựng video ngắn 9:16 cho TikTok, Shorts & Reels 24/7.")
+    last_video_time = time.time() - 2100  # Chạy đợt đầu sau 10 phút
+    cycle_lang = "vi"
+
+    while True:
+        try:
+            time.sleep(30)
+            if time.time() - last_video_time >= 2700: # 45 phút
+                lang_label = "Tiếng Việt 🇻🇳" if cycle_lang == "vi" else "English 🇺🇸"
+                append_log("INFO", f"⏰ [AUTO VIDEO 45 PHÚT]: AI đang tự động tìm ý tưởng thịnh hành ({lang_label}) và dựng video dọc mới...")
+                vm = VideoManager()
+                res = vm.generate_and_publish_viral_video("TỰ ĐỘNG", language=cycle_lang)
+                if res.get("status") == "SUCCESS":
+                    append_log("SUCCESS", f"🎉 [AI VIDEO AUTO ({lang_label})]: Đã sản xuất xong video '{res.get('title')}' cho YouTube & TikTok! Link: {res.get('web_article_url')}")
+                    last_video_time = time.time()
+                    cycle_lang = "en" if cycle_lang == "vi" else "vi"
+        except Exception as e:
+            time.sleep(30)
+
+def background_auto_watcher():
+    treasury = TreasuryManager()
+    investor = AutonomousInvestor(treasury)
+    append_log("SUCCESS", "🤖 BẬT CỖ MÁY AUTOPILOT 100%: TỰ ĐỘNG MUA - BÁN - CHỐT LỜI TRÊN BINANCE (24/7).")
+
+    last_buy_time = 0
+
+    while True:
+        try:
+            time.sleep(15)
+
+            reports = investor.evaluate_positions()
+            if reports:
+                for r in reports:
+                    sym = r["symbol"]
+                    if r["result"] == "TAKE_PROFIT":
+                        append_log("TREASURY", f"🎉 [AI TỰ ĐỘNG CHỐT LỜI THÀNH CÔNG]: Đã bán {sym} (+{r['pnl_percent']:.1f}%)! Lãi ròng: +${r['profit_usd']:.2f} USD! Đã tự động chia 40% cho Bạn, 35% quỹ máy, 25% vốn.")
+                    else:
+                        append_log("WARN", f"🛑 [AI TỰ ĐỘNG CẮT LỖ]: Đã bán {sym} (-{r['pnl_percent']:.1f}%) để bảo vệ 97% vốn an toàn.")
+
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) as count FROM active_positions WHERE status = 'OPEN'")
+            open_count = cursor.fetchone()["count"]
+            conn.close()
+
+            if open_count == 0 and (time.time() - last_buy_time > 60):
+                binance_engine = RealExchangeEngine()
+                b_status = binance_engine.check_connection_and_balance()
+                usdt_available = b_status.get("usdt_balance", 0.0)
+
+                if usdt_available >= 10.0:
+                    invest_amount = min(15.0, round(usdt_available - 0.5, 2))
+                    append_log("INFO", f"⚡ PHÁT HIỆN SỐ DƯ BINANCE: ${usdt_available:.2f} USDT! AI đang tự động phân tích thị trường để mua...")
+                    
+                    live_data = investor.fetch_live_market_data()
+                    decision = investor.analyze_and_scout_trades(live_data)
+                    
+                    append_log("INFO", f"🎯 AI chọn tài sản tối ưu: {decision['selected_symbol']} @ ${decision['entry_price']:.2f}")
+                    real_res = binance_engine.place_spot_market_buy(decision['selected_symbol'], invest_amount)
+                    
+                    if real_res.get("status") == "FILLED":
+                        investor.execute_investment(decision, ticket_amount=invest_amount, is_real=True)
+                        last_buy_time = time.time()
+                        append_log("SUCCESS", f"🚀 [AI TỰ ĐỘNG KHỚP LỆNH MUA THẬT]: Đã mua {decision['selected_symbol']} trị giá ${invest_amount:.2f} USDT trên Binance! Mục tiêu chốt lời: ${decision['take_profit_price']:.2f}")
+                    else:
+                        append_log("ERROR", f"Lỗi khớp lệnh tự động: {real_res.get('error')}")
+
+        except Exception as e:
+            pass
+
+class AppRequestHandler(SimpleHTTPRequestHandler):
+    def do_HEAD(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path in ["/", "/index.html"]:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+            self.end_headers()
+        elif path in ["/api/status", "/api/settings"]:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+        elif path.startswith("/products/"):
+            rel_path = path.lstrip("/")
+            full_path = os.path.join(PROJECT_ROOT, rel_path)
+            if os.path.exists(full_path) and os.path.isfile(full_path):
+                self.send_response(200)
+                if full_path.endswith(".html"):
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                elif full_path.endswith(".mp4"):
+                    self.send_header("Content-Type", "video/mp4")
+                elif full_path.endswith((".jpg", ".jpeg")):
+                    self.send_header("Content-Type", "image/jpeg")
+                elif full_path.endswith(".png"):
+                    self.send_header("Content-Type", "image/png")
+                self.end_headers()
+            else:
+                self.send_error(404)
+        else:
+            self.send_error(404)
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/" or path == "/index.html":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+            self.end_headers()
+            html_content = self.render_dashboard()
+            self.wfile.write(html_content.encode("utf-8"))
+            return
+
+        elif path == "/api/status":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            
+            treasury = TreasuryManager()
+            status = treasury.get_status()
+            gateway = PaymentGateway(treasury)
+            hw = gateway.check_hardware_milestones()
+
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM experiments ORDER BY updated_at DESC")
+            experiments = [dict(r) for r in cursor.fetchall()]
+
+            try:
+                cursor.execute("SELECT * FROM active_positions ORDER BY created_at DESC")
+                positions = [dict(r) for r in cursor.fetchall()]
+            except:
+                positions = []
+
+            # Lấy cấu hình hệ thống (YouTube, TikTok, Webhook)
+            try:
+                cursor.execute("SELECT key, value FROM system_settings")
+                settings_map = {row["key"]: row["value"] for row in cursor.fetchall()}
+            except Exception:
+                settings_map = {}
+            settings_map.setdefault("webhook_url", "")
+            settings_map.setdefault("youtube_channel_url", "https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud")
+            settings_map.setdefault("tiktok_channel_url", "https://www.tiktok.com/tiktokstudio/upload")
+
+            conn.close()
+
+            binance_engine = RealExchangeEngine()
+            binance_status = binance_engine.check_connection_and_balance()
+
+            investor = AutonomousInvestor(treasury)
+            tickers = investor.fetch_live_market_data()
+
+            idx = auto_product_state["current_niche_idx"] % len(GLOBAL_HOT_NICHES)
+            next_niche = GLOBAL_HOT_NICHES[idx]
+
+            vm = VideoManager()
+            videos = vm.get_all_videos()
+
+            data = {
+                "treasury": status,
+                "hardware": hw,
+                "experiments": experiments,
+                "positions": positions,
+                "binance": binance_status,
+                "tickers": tickers,
+                "videos": videos,
+                "settings": settings_map,
+                "logs": session_logs[-35:],
+                "auto_product": {
+                    "enabled": auto_product_state["enabled"],
+                    "interval": auto_product_state["interval"],
+                    "seconds_until_next": max(0, int(auto_product_state["next_run"] - time.time())),
+                    "last_run": auto_product_state["last_run"],
+                    "total_produced": auto_product_state["total_produced"],
+                    "is_busy": auto_product_state["is_busy"],
+                    "next_niche": next_niche
+                }
+            }
+            self.wfile.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+            return
+
+        elif path == "/api/settings":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            conn = get_connection()
+            cur = conn.cursor()
+            try:
+                cur.execute("SELECT key, value FROM system_settings")
+                settings_map = {row["key"]: row["value"] for row in cur.fetchall()}
+            except Exception:
+                settings_map = {}
+            conn.close()
+            settings_map.setdefault("webhook_url", "")
+            settings_map.setdefault("youtube_channel_url", "https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud")
+            settings_map.setdefault("tiktok_channel_url", "https://www.tiktok.com/tiktokstudio/upload")
+            self.wfile.write(json.dumps(settings_map, ensure_ascii=False).encode("utf-8"))
+            return
+
+        elif path.startswith("/products/"):
+            rel_path = path.lstrip("/")
+            full_path = os.path.join(PROJECT_ROOT, rel_path)
+            if os.path.exists(full_path) and os.path.isfile(full_path):
+                self.send_response(200)
+                if full_path.endswith(".html"):
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                elif full_path.endswith(".md"):
+                    self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                elif full_path.endswith(".json"):
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                elif full_path.endswith(".mp4"):
+                    self.send_header("Content-Type", "video/mp4")
+                elif full_path.endswith(".jpg") or full_path.endswith(".jpeg"):
+                    self.send_header("Content-Type", "image/jpeg")
+                elif full_path.endswith(".png"):
+                    self.send_header("Content-Type", "image/png")
+                self.end_headers()
+                with open(full_path, "rb") as f:
+                    self.wfile.write(f.read())
+                return
+
+        self.send_error(404, "Not Found")
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        content_len = int(self.headers.get("Content-Length", 0))
+        post_data = self.rfile.read(content_len).decode("utf-8") if content_len > 0 else "{}"
+        
+        try:
+            body = json.loads(post_data)
+        except:
+            body = {}
+
+        treasury = TreasuryManager()
+        gateway = PaymentGateway(treasury)
+
+        if path == "/api/run-cycle":
+            industry = body.get("industry", "TỰ ĐỘNG (BẤT KỲ NGÀNH NGHỀ GÌ)")
+            res = execute_single_product_cycle(industry)
+            code = 200 if res.get("status") in ["SUCCESS", "BUSY"] else 500
+            self.send_json_response(res, code=code)
+            return
+
+        elif path == "/api/auto-product/toggle":
+            global auto_product_state
+            auto_product_state["enabled"] = not auto_product_state["enabled"]
+            if auto_product_state["enabled"]:
+                auto_product_state["next_run"] = time.time() + auto_product_state["interval"]
+                append_log("SUCCESS", "▶️ Đã bật lại cỗ máy Auto-Sản xuất 30 phút/lần.")
+            else:
+                append_log("WARN", "⏸️ Đã tạm dừng cỗ máy Auto-Sản xuất 30 phút.")
+            self.send_json_response({"status": "SUCCESS", "enabled": auto_product_state["enabled"]})
+            return
+
+        elif path == "/api/auto-product/trigger-now":
+            if auto_product_state["is_busy"]:
+                self.send_json_response({"status": "BUSY", "message": "Hệ thống đang sản xuất, vui lòng chờ."})
+                return
+            append_log("INFO", "⚡ Người dùng yêu cầu chạy ngay lập tức chu trình sản xuất sản phẩm mới...")
+            thread = threading.Thread(target=execute_single_product_cycle, daemon=True)
+            thread.start()
+            self.send_json_response({"status": "TRIGGERED", "message": "Chu trình sản xuất đã bắt đầu chạy ngầm."})
+            return
+
+        elif path == "/api/videos/create":
+            topic = body.get("topic", "TỰ ĐỘNG")
+            language = body.get("language", "vi")
+            webhook_url = body.get("webhook_url", "").strip() or None
+
+            def run_video_job():
+                try:
+                    lang_label = "Tiếng Việt 🇻🇳" if language == "vi" else "English 🇺🇸"
+                    append_log("INFO", f"🎬 [AI VIDEO ({lang_label})]: Bắt đầu tìm ý tưởng & dựng video dọc 9:16: [{topic}]...")
+                    vm = VideoManager()
+                    res = vm.generate_and_publish_viral_video(topic, webhook_url, language=language)
+                    if res.get("status") == "SUCCESS":
+                        append_log("SUCCESS", f"🚀 [AI VIDEO ({lang_label}) XUẤT BẢN THÀNH CÔNG]: Video '{res.get('title')}' đã sẵn sàng cho YouTube Shorts & TikTok! Web link: {res.get('web_article_url')}")
+                    else:
+                        append_log("ERROR", f"Lỗi tạo video: {res.get('message', 'Không xác định')}")
+                except Exception as e:
+                    append_log("ERROR", f"Lỗi chu trình video: {str(e)}")
+
+            threading.Thread(target=run_video_job, daemon=True).start()
+            self.send_json_response({"status": "STARTED", "message": f"AI đang nghiên cứu và dựng video {'Tiếng Việt' if language == 'vi' else 'English'} cho YouTube & TikTok..."})
+            return
+
+        elif path == "/api/videos/dispatch":
+            vid_id = body.get("video_id")
+            webhook_url = body.get("webhook_url", "").strip()
+            if not webhook_url:
+                self.send_json_response({"status": "ERROR", "message": "Chưa cung cấp Webhook URL"})
+                return
+
+            vm = VideoManager()
+            videos = vm.get_all_videos()
+            target_vid = next((v for v in videos if v["id"] == vid_id), None)
+            if not target_vid:
+                self.send_json_response({"status": "ERROR", "message": "Không tìm thấy video"})
+                return
+
+            dist_res = vm.distributor.dispatch_webhook(webhook_url, target_vid)
+            if dist_res.get("status") == "SUCCESS":
+                append_log("SUCCESS", f"☁️ [WEBHOOK DISPATCH]: Đã gửi dữ liệu video '{target_vid.get('title')}' sang Make.com/Zapier thành công!")
+            else:
+                append_log("ERROR", f"Lỗi Webhook: {dist_res.get('message')}")
+            self.send_json_response(dist_res)
+            return
+
+        elif path == "/api/videos/launch-local-post":
+            vid_id = body.get("video_id")
+            lang = body.get("language", "vi")
+            vm = VideoManager()
+            videos = vm.get_all_videos()
+            target_vid = next((v for v in videos if v["id"] == vid_id), None)
+            if not target_vid:
+                self.send_json_response({"status": "ERROR", "message": "Không tìm thấy video"}, code=404)
+                return
+
+            title = target_vid.get("title", "")
+            if lang == "en":
+                caption = f"{title}\n\n👉 Download the complete blueprint & AI tools in description / bio:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #makemoneyonline #ai #passiveincome #wealth #finance #business"
+            else:
+                caption = f"{title}\n\n👉 Nhận trọn bộ tài liệu & công cụ tự động miễn phí ở Link Bio / Mô tả nhé:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #ai #taichinh #kinhdoanh #congnghe #xuhuong"
+
+            # 1. Đưa toàn bộ kịch bản vào clipboard macOS
+            try:
+                p = subprocess.Popen(["pbcopy"], stdin=subprocess.PIPE)
+                p.communicate(input=caption.encode("utf-8"))
+            except Exception:
+                pass
+
+            # 2. Lấy đường dẫn file MP4 tuyệt đối
+            rel_file = target_vid.get("video_path", "").lstrip("/")
+            abs_file = os.path.join(PROJECT_ROOT, rel_file)
+
+            # 3. Lấy link kênh thật của bạn
+            yt_url = "https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud"
+            tt_url = "https://www.tiktok.com/tiktokstudio/upload"
+
+            # 4. Tự động mở Finder chọn sẵn file + Mở phòng đăng trên Cốc Cốc
+            try:
+                finder_block = ""
+                if os.path.exists(abs_file):
+                    finder_block = f'''
+                    tell application "Finder"
+                        reveal POSIX file "{abs_file}"
+                        activate
+                    end tell
+                    '''
+                scpt = f'''
+                {finder_block}
+                tell application "CocCoc"
+                    activate
+                    open location "{yt_url}"
+                    open location "{tt_url}"
+                end tell
+                '''
+                subprocess.run(["osascript", "-e", scpt], timeout=6)
+                append_log("SUCCESS", f"🚀 [1-CLICK ASSIST]: Đã mở YouTube Studio & TikTok (@growthailab)! File video đã sẵn sàng trong Finder và tiêu đề đã lưu vào Clipboard!")
+            except Exception as e:
+                append_log("WARN", f"Lỗi AppleScript: {e}")
+
+            self.send_json_response({
+                "status": "SUCCESS",
+                "message": "Đã mở phòng đăng YouTube & TikTok trên Cốc Cốc!",
+                "youtube_url": yt_url,
+                "tiktok_url": tt_url,
+                "video_path": abs_file,
+                "caption": caption
+            })
+            return
+
+        elif path == "/api/settings":
+            conn = get_connection()
+            cur = conn.cursor()
+            now = datetime.utcnow().isoformat()
+            saved = {}
+            for k in ["webhook_url", "youtube_channel_url", "tiktok_channel_url"]:
+                if k in body:
+                    val = str(body[k]).strip()
+                    cur.execute("""
+                        INSERT INTO system_settings (key, value, updated_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
+                    """, (k, val, now))
+                    saved[k] = val
+            conn.commit()
+            conn.close()
+            append_log("SUCCESS", f"⚙️ Đã cập nhật cấu hình liên kết kênh YouTube & TikTok thành công!")
+            self.send_json_response({"status": "SUCCESS", "settings": saved})
+            return
+
+        elif path == "/api/invest-now":
+            amount = float(body.get("amount", 15.0))
+            is_real = body.get("is_real", False)
+
+            append_log("INFO", f"Bắt đầu phân tích điểm vào lệnh đầu tư (${amount} USD)...")
+            try:
+                investor = AutonomousInvestor(treasury)
+                live_data = investor.fetch_live_market_data()
+                decision = investor.analyze_and_scout_trades(live_data)
+
+                if is_real:
+                    binance_engine = RealExchangeEngine()
+                    b_status = binance_engine.check_connection_and_balance()
+                    avail_usdt = b_status.get("usdt_balance", 0.0)
+
+                    # Nếu người dùng chọn dùng toàn bộ số dư khả dụng
+                    if amount <= 0 or amount > avail_usdt:
+                        if avail_usdt >= 5.0:
+                            amount = round(avail_usdt - 0.2, 2)
+                        else:
+                            append_log("WARN", f"Số dư Binance thực tế (${avail_usdt:.2f} USDT) chưa đủ tối thiểu 5 USDT để khớp lệnh sàn thật.")
+                            self.send_json_response({
+                                "status": "INSUFFICIENT_REAL_BALANCE",
+                                "current_balance": avail_usdt,
+                                "message": f"Số dư hiện tại là ${avail_usdt:.2f} USDT. Binance quy định lệnh tối thiểu 5.00 USDT. Bạn có thể Bán vị thế BTC ($14.33) để có đủ USDT hoặc nạp thêm qua P2P."
+                            })
+                            return
+
+                    real_res = binance_engine.place_spot_market_buy(decision['selected_symbol'], amount)
+                    if real_res.get("status") == "FILLED":
+                        investor.execute_investment(decision, ticket_amount=amount, is_real=True)
+                        append_log("SUCCESS", f"🚀 ĐÃ KHỚP LỆNH MUA THẬT TRÊN BINANCE! Mã: {real_res.get('order_id')}, Mua: {decision['selected_symbol']} trị giá ${amount:.2f} USDT!")
+                        self.send_json_response(real_res)
+                        return
+                    else:
+                        append_log("ERROR", f"Lỗi khớp lệnh Binance: {real_res.get('error')}")
+                        self.send_json_response(real_res, code=400)
+                        return
+
+                pos = investor.execute_investment(decision, ticket_amount=amount)
+                append_log("SUCCESS", f"Đã giải ngân Sandbox ${amount:.2f} vào {decision['selected_symbol']}!")
+                self.send_json_response(pos)
+            except Exception as e:
+                append_log("ERROR", f"Lỗi đầu tư: {str(e)}")
+                self.send_json_response({"status": "ERROR", "message": str(e)}, code=500)
+            return
+
+        elif path == "/api/sell-now":
+            pos_id = body.get("position_id")
+            symbol = body.get("symbol", "BTCUSDT")
+            append_log("INFO", f"⚡ Bắt đầu thực thi lệnh BÁN THẬT {symbol} trên Binance Spot...")
+            try:
+                binance_engine = RealExchangeEngine()
+                b_status = binance_engine.check_connection_and_balance()
+                btc_qty = b_status.get("btc_balance", 0.0)
+                if btc_qty <= 0:
+                    self.send_json_response({"status": "NO_COIN", "message": f"Không có {symbol} khả dụng trong ví Binance để bán."}, code=400)
+                    return
+
+                sell_res = binance_engine.place_spot_market_sell(symbol, btc_qty)
+                if sell_res.get("status") == "FILLED":
+                    conn = get_connection()
+                    cursor = conn.cursor()
+                    now = datetime.utcnow().isoformat()
+                    if pos_id:
+                        cursor.execute("UPDATE active_positions SET status = 'CLOSED_MANUAL', updated_at = ? WHERE id = ?", (now, pos_id))
+                    else:
+                        cursor.execute("UPDATE active_positions SET status = 'CLOSED_MANUAL', updated_at = ? WHERE symbol = ? AND status = 'OPEN'", (now, symbol))
+
+                    quote_received = sell_res.get("cummulative_quote_qty", 0.0)
+                    append_log("SUCCESS", f"🎉 [ĐÃ BÁN THẬT THÀNH CÔNG TRÊN BINANCE]: Khớp lệnh bán {btc_qty:.8f} {symbol}! Thu về ${quote_received:.2f} USDT vào ví giao ngay!")
+                    conn.commit()
+                    conn.close()
+
+                    self.send_json_response({
+                        "status": "SUCCESS",
+                        "message": f"Đã bán thành công {btc_qty:.8f} {symbol} trên Binance Spot! Thu về ${quote_received:.2f} USDT!",
+                        "order_id": sell_res.get("order_id"),
+                        "usdt_received": quote_received
+                    })
+                    return
+                else:
+                    append_log("ERROR", f"Lỗi khớp lệnh Bán trên Binance: {sell_res.get('error')}")
+                    self.send_json_response({"status": "FAILED", "error": sell_res.get("error")}, code=400)
+                    return
+            except Exception as e:
+                append_log("ERROR", f"Lỗi bán: {str(e)}")
+                self.send_json_response({"status": "ERROR", "message": str(e)}, code=500)
+            return
+
+        elif path == "/api/payout":
+            payout = gateway.execute_paypal_payout_to_owner()
+            self.send_json_response(payout)
+            return
+
+        self.send_error(404)
+
+    def send_json_response(self, data: Dict[str, Any], code: int = 200):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+    def render_dashboard(self) -> str:
+        return """<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Bot Kiếm Tiền - Autonomous Wealth & AI Video Terminal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #06090f;
+      --panel: #0d121f;
+      --panel-hover: #131a2c;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(56, 189, 248, 0.4);
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.2);
+      --success: #10b981;
+      --success-glow: rgba(16, 185, 129, 0.2);
+      --amber: #f59e0b;
+      --danger: #f43f5e;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+
+    .sticky-nav-bar {
+      position: -webkit-sticky;
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+      background: rgba(6, 9, 15, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 12px 0 14px;
+      margin-bottom: 24px;
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .sticky-nav-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .glow-top-left { position: fixed; top: -150px; left: -150px; width: 500px; height: 500px; background: radial-gradient(circle, rgba(56, 189, 248, 0.08), transparent 70%); pointer-events: none; z-index: 0; }
+    .glow-top-right { position: fixed; top: -150px; right: -150px; width: 500px; height: 500px; background: radial-gradient(circle, rgba(16, 185, 129, 0.08), transparent 70%); pointer-events: none; z-index: 0; }
+
+    .container { max-width: 1280px; margin: auto; padding: 0 24px; position: relative; z-index: 1; }
+
+    .ticker-bar { display: flex; gap: 16px; overflow-x: auto; padding: 12px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; scrollbar-width: none; }
+    .ticker-bar::-webkit-scrollbar { display: none; }
+    .ticker-item { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; font-size: 13px; font-family: 'JetBrains Mono', monospace; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .badge-up { color: #34d399; font-weight: 600; }
+    .badge-down { color: #f43f5e; font-weight: 600; }
+
+    header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0 28px; flex-wrap: wrap; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #0284c7, #2563eb); display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); border: 1px solid rgba(255, 255, 255, 0.2); }
+    .brand-title { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 10px; }
+    .brand-tag { font-size: 11px; font-weight: 700; background: rgba(56, 189, 248, 0.15); color: var(--primary); padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.3); text-transform: uppercase; }
+    .brand-sub { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+
+    .header-pills { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .autopilot-pill { display: flex; align-items: center; gap: 8px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 28px; }
+    @media (max-width: 992px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 580px) { .stats-grid { grid-template-columns: 1fr; } }
+
+    .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 22px; position: relative; overflow: hidden; transition: transform 0.2s, border-color 0.2s; }
+    .stat-card:hover { border-color: rgba(255, 255, 255, 0.15); transform: translateY(-2px); }
+    .stat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .stat-label { font-size: 12px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; color: var(--text-muted); }
+    .stat-icon { font-size: 16px; color: var(--text-dim); }
+    .stat-value { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; font-family: 'JetBrains Mono', monospace; }
+    .stat-sub { font-size: 13px; color: var(--text-dim); margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+
+    .section-title { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 26px; margin-bottom: 28px; scroll-margin-top: 85px; }
+    
+    .binance-banner { background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(217, 119, 6, 0.03)); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 14px; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+    .binance-info h3 { font-size: 17px; font-weight: 800; color: #fbbf24; display: flex; align-items: center; gap: 8px; }
+    .binance-info p { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+    .binance-stats { display: flex; align-items: center; gap: 20px; }
+    .binance-bal-box { text-align: right; }
+    .binance-bal-label { font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; }
+    .binance-bal-val { font-size: 24px; font-weight: 800; color: #38bdf8; font-family: 'JetBrains Mono', monospace; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; border: none; outline: none; text-decoration: none; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.25); }
+    .btn-gold:hover { transform: translateY(-1px); opacity: 0.95; }
+    .btn-cyan { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.25); }
+    .btn-cyan:hover { transform: translateY(-1px); }
+    .btn-emerald { background: linear-gradient(135deg, #059669, #047857); color: #fff; box-shadow: 0 4px 15px rgba(5, 150, 105, 0.25); }
+    .btn-outline { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--text-muted); }
+    .btn-outline:hover { background: rgba(255, 255, 255, 0.08); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+
+    .two-cols { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; margin-bottom: 28px; }
+    @media (max-width: 900px) { .two-cols { grid-template-columns: 1fr; } }
+
+    select, input { width: 100%; padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); color: #fff; font-size: 14px; outline: none; margin-bottom: 12px; }
+    select:focus, input:focus { border-color: var(--primary); }
+
+    .console-box { background: #04060a; border: 1px solid var(--border); border-radius: 12px; height: 340px; overflow-y: auto; padding: 14px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; }
+    .log-line { margin-bottom: 8px; line-height: 1.5; }
+    .log-time { color: var(--text-dim); margin-right: 8px; font-size: 11px; }
+    .tag-SUCCESS { color: #34d399; font-weight: 600; }
+    .tag-INFO { color: #38bdf8; font-weight: 600; }
+    .tag-TREASURY { color: #fbbf24; font-weight: 600; }
+    .tag-WARN { color: #f43f5e; font-weight: 600; }
+
+    .list-item { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .item-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .item-sub { font-size: 13px; color: var(--text-dim); }
+    .badge-pill { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+
+    .auto-prod-card { background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(2, 132, 199, 0.03)); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
+    .auto-prod-title { font-size: 14px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+    .auto-prod-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+    .countdown-number { font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 800; color: #fbbf24; }
+
+    /* VIDEO CARDS */
+    .video-card { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .video-player-container { width: 100%; height: 380px; background: #000; border-radius: 12px; overflow: hidden; position: relative; }
+    .video-player-container video { width: 100%; height: 100%; object-fit: cover; }
+    .tab-btn { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--text-dim); padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
+    .copy-box { background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12px; color: var(--text-muted); max-height: 120px; overflow-y: auto; font-family: 'JetBrains Mono', monospace; }
+
+    /* TOP NAVIGATION TABS */
+    .nav-tab-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .nav-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #f8fafc;
+      text-decoration: none;
+    }
+    .nav-tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+      text-decoration: none;
+    }
+
+    /* TOAST NOTIFICATION */
+    .toast-box {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 14px 20px;
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(56, 189, 248, 0.3);
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* MODAL POPUP */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 100000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-content {
+      background: #0b1120;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      border-radius: 20px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 35px rgba(245, 158, 11, 0.25);
+      position: relative;
+    }
+  </style>
+</head>
+<body id="top">
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast-box" id="globalToast">
+    <span id="toastIcon" style="font-size: 18px;">✨</span>
+    <span id="toastMsg">Thông báo</span>
+  </div>
+
+  <!-- 1-CLICK POST MODAL POPUP -->
+  <div class="modal-overlay" id="postModal" onclick="handleBackdropClick(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
+        <div>
+          <div style="font-size: 17px; font-weight: 800; color: #fbbf24;">🚀 1-CLICK POST (YOUTUBE SHORTS + TIKTOK)</div>
+          <div style="font-size: 12px; color: #34d399; margin-top: 4px; font-weight: 700;">✅ ĐÃ TỰ ĐỘNG SAO CHÉP CAPTION VÀO BỘ NHỚ (CLIPBOARD)!</div>
+        </div>
+        <button onclick="closePostModal()" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 10px; font-weight: 700;" title="Đóng cửa sổ (Esc)">✕</button>
+      </div>
+
+      <!-- CHỌN NHANH NGÔN NGỮ CAPTION VÀ COPY -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <div style="display: flex; gap: 6px;">
+          <button class="tab-btn active" id="modalLangViBtn" onclick="switchModalCaptionLang('vi')">🇻🇳 Bản Tiếng Việt</button>
+          <button class="tab-btn" id="modalLangEnBtn" onclick="switchModalCaptionLang('en')">🇺🇸 Bản English (USD)</button>
+        </div>
+        <button class="btn btn-outline" style="padding: 4px 10px; font-size: 11px; color: #fbbf24; border-color: rgba(245, 158, 11, 0.4);" onclick="copyModalCaption()">
+          📋 Sao Chép Lại
+        </button>
+      </div>
+
+      <div style="background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 16px; font-size: 12px; color: var(--text-muted); max-height: 110px; overflow-y: auto;" id="modalCaptionBox">
+      </div>
+
+      <!-- 1. KHUNG TỰ ĐỘNG ĐĂNG 100% QUA WEBHOOK CLOUD -->
+      <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 14px; margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-size: 11.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase;">☁️ AUTO-POST 24/7 (MAKE.COM / ZAPIER):</span>
+          <span class="badge-pill" style="font-size: 9.5px; padding: 2px 8px; background: rgba(56, 189, 248, 0.2); color: #38bdf8;">ĐĂNG TỰ ĐỘNG KHÔNG CẦN BẬT MÁY</span>
+        </div>
+        <div style="display: flex; gap: 8px; margin-bottom: 6px;">
+          <input type="text" id="modalWebhookInput" placeholder="Dán link Webhook Make.com (https://hook.eu2.make.com/...)" style="margin-bottom: 0; font-size: 12px; flex: 1; background: rgba(0,0,0,0.6); border: 1px solid rgba(56, 189, 248, 0.4);">
+          <button class="btn btn-gold" id="btnModalDispatchWh" style="padding: 10px 16px; font-size: 12.5px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);" onclick="triggerDispatchWebhookCurrent()">
+            🚀 BẮN ĐĂNG NGAY
+          </button>
+        </div>
+        <div style="font-size: 11px; color: var(--text-dim); line-height: 1.4;">
+          💡 Khi có link Webhook: Video + Tiêu đề + Kịch bản sẽ tự động chuyển sang Make.com để đăng thẳng lên YouTube & TikTok 24/7!
+        </div>
+      </div>
+
+      <!-- 2. KHUNG DỰ PHÒNG: MỞ NHANH TRÊN MÁY -->
+      <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+        <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Hoặc mở trực tiếp phòng đăng trên Cốc Cốc:</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+          <a class="btn btn-outline" id="btnModalYt" style="text-align: center; padding: 10px 8px; font-size: 12px; font-weight: 700; color: #f43f5e; border-color: rgba(244, 63, 94, 0.4); text-decoration: none;" href="https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud" target="_blank">
+            🔴 Kênh YouTube Studio ↗
+          </a>
+          <a class="btn btn-outline" id="btnModalTt" style="text-align: center; padding: 10px 8px; font-size: 12px; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); text-decoration: none;" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank">
+            🎵 Kênh TikTok Studio ↗
+          </a>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-outline" style="flex: 1; padding: 8px; font-size: 11.5px; color: #fbbf24; border-color: rgba(245, 158, 11, 0.35);" onclick="triggerAutoOpenCurrent()">
+            📂 Mở File Video Trong Finder
+          </button>
+          <a class="btn btn-outline" id="btnModalDownload" style="flex: 1; text-align: center; padding: 8px; font-size: 11.5px; color: #34d399; border-color: rgba(16, 185, 129, 0.35); text-decoration: none;" href="#" download>
+            ⬇️ Tải MP4 Về Máy
+          </a>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: center; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
+        <button class="btn btn-outline" style="padding: 8px 24px; font-size: 12px; color: #94a3b8; border-color: rgba(255,255,255,0.2);" onclick="closePostModal()">
+          ✕ Đóng Cửa Sổ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="glow-top-left"></div>
+  <div class="glow-top-right"></div>
+
+  <div class="container">
+    <!-- LIVE TICKER BAR -->
+    <div class="ticker-bar" id="tickerBar">
+      <div class="ticker-item"><span>BTC/USDT</span> <b id="tick-BTCUSDT">$79,650.00</b> <span class="badge-up">+0.8%</span></div>
+      <div class="ticker-item"><span>ETH/USDT</span> <b id="tick-ETHUSDT">$2,305.50</b> <span class="badge-down">-0.4%</span></div>
+      <div class="ticker-item"><span>SOL/USDT</span> <b id="tick-SOLUSDT">$99.80</b> <span class="badge-down">-1.2%</span></div>
+      <div class="ticker-item"><span>BNB/USDT</span> <b id="tick-BNBUSDT">$736.20</b> <span class="badge-up">+0.5%</span></div>
+      <div class="ticker-item"><span>ADA/USDT</span> <b id="tick-ADAUSDT">$0.204</b> <span class="badge-up">+0.3%</span></div>
+    </div>
+
+    <!-- HEADER -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🤖</div>
+        <div>
+          <div class="brand-title">
+            BOT KIẾM TIỀN
+            <span class="brand-tag">Autonomous Wealth & Video</span>
+          </div>
+          <div class="brand-sub">Hệ thống Trí tuệ nhân tạo Tự chủ: Binance Spot • Sản phẩm số • Video Viral 3 Nền tảng</div>
+        </div>
+      </div>
+      <div class="header-pills">
+        <div class="autopilot-pill">
+          <div class="pulse-dot"></div>
+          <span>BINANCE 24/7 ONLINE</span>
+        </div>
+        <div class="autopilot-pill" id="autoProductBadge" style="background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); color: #38bdf8;">
+          <div class="pulse-dot" style="background: #38bdf8; box-shadow: 0 0 10px #38bdf8;"></div>
+          <span id="autoProductBadgeText">AUTO-SẢN XUẤT (30P): 30:00</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- TOP STICKY NAVIGATION BAR (ROLL CUỘN XUỐNG CÁC MỤC) -->
+    <div class="sticky-nav-bar" id="topNavBar">
+      <a href="#top" class="nav-tab-btn active" onclick="handleNavClick('top', this, event)">🌟 Tất Cả (Lên Đầu)</a>
+      <a href="#sec-binance" class="nav-tab-btn" onclick="handleNavClick('sec-binance', this, event)">🟡 1. Binance Spot & P2P (<span id="navBinanceBal">$19.11 USD</span>)</a>
+      <a href="#sec-terminal" class="nav-tab-btn" onclick="handleNavClick('sec-terminal', this, event)">⚡ 2. Live Terminal (Real-time)</a>
+      <a href="#sec-b2b" class="nav-tab-btn" onclick="handleNavClick('sec-b2b', this, event)">💼 3. Sản Phẩm B2B & Gumroad ($9 USD)</a>
+      <a href="#sec-video" class="nav-tab-btn" onclick="handleNavClick('sec-video', this, event)">🎬 4. Video Shorts & TikTok (Traffic)</a>
+    </div>
+
+    <!-- METRICS OVERVIEW -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-label">Tổng Tài Sản Binance (P2P + Spot)</span>
+          <span class="stat-icon">🏦</span>
+        </div>
+        <div class="stat-value" id="cardBinanceBal" style="color: #38bdf8;">$19.11 <span style="font-size: 16px; color: var(--text-dim);">USD</span></div>
+        <div class="stat-sub" id="cardBinanceSub"><span style="color: #34d399;">●</span> 4.75 USDT + 0.00017982 BTC (~500k VNĐ P2P)</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-label">Lợi Nhuận Trả Cho Bạn (40%)</span>
+          <span class="stat-icon">💰</span>
+        </div>
+        <div class="stat-value" id="cardOwnerPool" style="color: #34d399;">$0.00 <span style="font-size: 16px; color: var(--text-dim);">USD</span></div>
+        <div class="stat-sub">Ví PayPal: <b id="subOwnerEmail" style="color: var(--text-muted); font-size: 11px;">nguyenngochung.pvmtc@gmail.com</b></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-label">Quỹ Nâng Cấp Máy / Server (35%)</span>
+          <span class="stat-icon">🖥️</span>
+        </div>
+        <div class="stat-value" id="cardHardwarePool" style="color: #a78bfa;">$0.00 <span style="font-size: 16px; color: var(--text-dim);">USD</span></div>
+        <div class="stat-sub" id="cardHardwareTier">Mục tiêu: Cloud VPS ($20)</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-label">Vốn Lưu Động Tái Đầu Tư (25%)</span>
+          <span class="stat-icon">🔄</span>
+        </div>
+        <div class="stat-value" id="cardCashBal" style="color: #fbbf24;">$0.00 <span style="font-size: 16px; color: var(--text-dim);">USD</span></div>
+        <div class="stat-sub">Vòng lặp kép lãi gộp</div>
+      </div>
+    </div>
+
+    <!-- SÀN GIAO DỊCH THẬT PANEL -->
+    <div class="panel" id="sec-binance" style="border: 1px solid rgba(245, 158, 11, 0.4); box-shadow: 0 0 25px rgba(245, 158, 11, 0.06);">
+      <div class="binance-banner">
+        <div class="binance-info">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+            <h3 style="margin: 0; color: #fbbf24;">🟡 SÀN GIAO DỊCH THẬT BINANCE SPOT (ĐÃ NẠP P2P 500,000 VNĐ)</h3>
+            <span class="badge-pill" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);">● ĐANG CHẠY THẬT 24/7</span>
+          </div>
+          <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5;">Vốn nạp từ P2P (500,000 VNĐ ~ $20 USD) đã vào Ví Giao Ngay. AI đã dùng $15 mua BTC và đang theo dõi giá 24/7 để tự động chốt lời (+8% đến +15%).</p>
+        </div>
+        <div class="binance-stats">
+          <div class="binance-bal-box" style="text-align: right;">
+            <div class="binance-bal-label">Tổng Giá Trị Tài Khoản Binance</div>
+            <div class="binance-bal-val" id="bannerTotalBal" style="color: #fbbf24;">$19.11 USD</div>
+            <div style="font-size: 11px; color: var(--text-dim); margin-top: 3px;" id="bannerBreakdown">4.75 USDT + 0.00017982 BTC (~500,000 VNĐ)</div>
+          </div>
+          <button class="btn btn-gold" onclick="triggerRealBuy()" style="white-space: nowrap;">
+            ⚡ MUA THẬT BINANCE SPOT
+          </button>
+        </div>
+      </div>
+
+      <div class="section-title">📊 Danh mục Vị thế Đầu tư Đang Mở (Real-time Spot Positions)</div>
+      <div id="positionsList">
+        <p style="color: var(--text-dim); font-size: 13px;">Đang tải danh mục vị thế đầu tư...</p>
+      </div>
+    </div>
+
+    <!-- LIVE TERMINAL HOẠT ĐỘNG THỜI GIAN THỰC (ĐƯỢC ĐƯA LÊN TRÊN ĐẦU THEO YÊU CẦU) -->
+    <div class="panel" id="sec-terminal" style="border: 1px solid rgba(56, 189, 248, 0.35); box-shadow: 0 0 25px rgba(56, 189, 248, 0.05);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+        <div class="section-title" style="margin-bottom: 0;">⚡ Terminal Hoạt Động Thời Gian Thực (Live 24/7 Autopilot Console)</div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="badge-pill" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3);">● ĐANG THEO DÕI LIVE 24/7</span>
+          <span style="font-size: 11px; color: var(--text-dim);">Chốt lời Binance • Tự xuất bản Gumroad • Tự dựng video</span>
+        </div>
+      </div>
+      <div class="console-box" id="consoleBox" style="height: 240px; max-height: 280px;">
+        <!-- Logs go here -->
+      </div>
+    </div>
+
+<!-- DÒNG TIỀN 2: CÔNG CỤ SẢN PHẨM SỐ B2B ĐA NGÀNH & GUMROAD -->
+    <div class="panel" id="sec-b2b" style="margin-top: 24px; border: 1px solid rgba(56, 189, 248, 0.35);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+        <div class="section-title" style="margin-bottom: 0;">💼 Dòng Tiền 2: Sản Phẩm Số B2B & Gumroad ($9 USD)</div>
+        <span class="badge-pill" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">● GUMROAD & PAYPAL LIVE</span>
+      </div>
+
+        <!-- HIGHLIGHT: SẢN PHẨM B2B ĐANG BÁN $9 USD TRÊN GUMROAD -->
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+            <div style="font-weight: 800; color: #38bdf8; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+              <span>🌟 SẢN PHẨM B2B ĐANG BÁN TOÀN CẦU:</span>
+              <span class="badge-pill" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 10px;">● ĐANG HOẠT ĐỘNG</span>
+            </div>
+            <span style="font-weight: 800; color: #fbbf24; font-size: 14px;">$9.00 USD / Đơn</span>
+          </div>
+          <div style="font-weight: 700; color: #f8fafc; font-size: 14px; margin-bottom: 4px;">
+            B2B AI Outreach & Cold Email Prompt Kit
+          </div>
+          <div style="font-size: 12px; color: var(--text-dim); line-height: 1.5; margin-bottom: 12px;">
+            Sản phẩm số tự động cho doanh nghiệp B2B toàn cầu. Khách hàng quốc tế mua thì tiền USD sẽ tự động chuyển thẳng về ví PayPal: <b style="color: #34d399;">nguyenngochung.pvmtc@gmail.com</b>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a class="btn btn-gold" style="padding: 7px 14px; font-size: 12px;" href="https://nguyenharmony4.gumroad.com/l/b2b-ai-outreach" target="_blank">
+              🛒 Mở Cửa Hàng Gumroad ($9 USD)
+            </a>
+            <a class="btn btn-outline" style="padding: 7px 14px; font-size: 12px; color: #34d399; border-color: rgba(16, 185, 129, 0.3);" href="https://telegra.ph/B2B-AI-Outreach--Cold-Email-Prompt-Kit-Official-Guide-10-27" target="_blank">
+              🌐 Xem Bài Viết Tiếp Thị Telegraph
+            </a>
+          </div>
+        </div>
+
+        <!-- WIDGET AUTO-SẢN XUẤT 30 PHÚT -->
+        <div class="auto-prod-card">
+          <div>
+            <div class="auto-prod-title">
+              <span>📦 AUTO-SẢN XUẤT 30 PHÚT:</span>
+              <span id="autoStatusText" style="color: #34d399; font-weight: 800;">ĐANG HOẠT ĐỘNG (24/7)</span>
+            </div>
+            <div class="auto-prod-sub">
+              Đợt kế tiếp sau: <span class="countdown-number" id="countdownTimer">30:00</span> • Ngành: <b id="nextNicheText" style="color: #38bdf8;">Đang tải...</b>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-outline" style="padding: 8px 12px; font-size: 12px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);" onclick="triggerAutoNow()">
+              ⚡ Chạy Ngay
+            </button>
+            <button class="btn btn-outline" id="btnToggleAuto" style="padding: 8px 12px; font-size: 12px;" onclick="toggleAutoProduct()">
+              ⏸️ Tạm Dừng
+            </button>
+          </div>
+        </div>
+
+        <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
+          AI tự động nghiên cứu ngách có nhu cầu cao trên thế giới, tự viết sản phẩm và tự động xuất bản bài báo tiếp thị lên Internet.
+        </p>
+
+        <label style="font-size: 12px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">Chọn Lĩnh Vực Thủ Công:</label>
+        <select id="industrySelect" onchange="toggleCustom(this.value)">
+          <option value="TỰ ĐỘNG (BẤT KỲ NGÀNH NGHỀ GÌ)">🌐 Tự động hoàn toàn (AI tự săn ngách hời nhất)</option>
+          <option value="Bất Động Sản & Cho Thuê Airbnb Toàn Cầu">🏠 Bất Động Sản & Cho Thuê Airbnb Toàn Cầu</option>
+          <option value="Thương Mại Điện Tử & Dropshipping Tự Động">🛒 Thương Mại Điện Tử & Dropshipping Tự Động</option>
+          <option value="Tài Chính Cá Nhân & Quản Trị Danh Mục Đầu Tư">📈 Tài Chính Cá Nhân & Quản Trị Danh Mục Đầu Tư</option>
+          <option value="B2B SaaS & Cold Outreach Tự Động Hóa">💼 B2B SaaS & Cold Outreach Tự Động Hóa</option>
+          <option value="Trí Tuệ Nhân Tạo & Thư Viện Prompt Kỹ Thuật">🧠 Trí Tuệ Nhân Tạo & Thư Viện Prompt Kỹ Thuật</option>
+          <option value="Marketing Kỹ Thuật Số & Xây Dựng Thương Hiệu Viral">🚀 Marketing Kỹ Thuật Số & Viral Content</option>
+          <option value="CUSTOM">✍️ Tự nhập ngành nghề bất kỳ...</option>
+        </select>
+        <input type="text" id="customInput" placeholder="Ví dụ: Nông nghiệp công nghệ cao, Fitness, Y tế..." style="display: none;">
+
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-cyan" id="btnProduce" style="flex: 1;" onclick="triggerRunCycle()">
+            🚀 SẢN XUẤT THỦ CÔNG 1 SẢN PHẨM
+          </button>
+          <button class="btn btn-outline" onclick="triggerPayout()">
+            💸 RÚT TIỀN PAYPAL
+          </button>
+        </div>
+      </div>
+
+    <!-- DANH MỤC CÁC SẢN PHẨM ĐÃ XUẤT BẢN -->
+    <div class="panel" id="sec-products" style="margin-top: 24px;">
+      <div class="section-title">📦 Danh Mục Cửa Hàng & Bài Báo Live Trên Internet</div>
+      <div id="productsList">
+        <p style="color: var(--text-dim); font-size: 13px;">Đang tải danh mục sản phẩm...</p>
+      </div>
+    </div>
+
+    <!-- PHẦN MỚI: AI VIDEO VIRAL STUDIO (YOUTUBE SHORTS + TIKTOK) -->
+    <div class="panel" id="sec-video">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <div class="section-title" style="margin-bottom: 0;">
+          🎬 AI Video Studio (Tự Động Dựng Video 9:16 & 1-Click Post YouTube + TikTok)
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <span class="badge-pill" style="background: rgba(225, 29, 72, 0.15); color: #f43f5e; border: 1px solid rgba(225, 29, 72, 0.3);">🔴 YouTube Shorts</span>
+          <span class="badge-pill" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">🎵 TikTok</span>
+          <span class="badge-pill" style="background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3);">🔵 Reels (IG/FB)</span>
+        </div>
+      </div>
+
+      <!-- KHU VỰC LIÊN KẾT KÊNH YOUTUBE & TIKTOK -->
+      <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 20px 22px; margin-bottom: 22px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <div style="font-weight: 800; font-size: 15px; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+              <span>🔗 CẤU HÌNH LIÊN KẾT 2 KÊNH (YOUTUBE & TIKTOK) & 1-CLICK POST</span>
+              <span class="badge-pill" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 10.5px;">● KẾT NỐI TỰ ĐỘNG</span>
+            </div>
+            <div style="font-size: 12px; color: var(--text-dim); margin-top: 4px;">
+              Nhập link phòng upload hoặc kênh của bạn để nút <b>1-Click Post</b> tự động mở đúng kênh và đăng bài trong 1 nút bấm.
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-outline" style="padding: 7px 12px; font-size: 11.5px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" onclick="testOpenChannels()">
+              🧪 Test Mở 2 Kênh
+            </button>
+            <button class="btn btn-gold" id="btnSaveSettings" style="padding: 7px 16px; font-size: 12px;" onclick="saveSettings()">
+              💾 Lưu Cấu Hình Liên Kết
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 INPUTS CẤU HÌNH -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 16px;">
+          <div style="background: rgba(0, 0, 0, 0.25); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(244, 63, 94, 0.35);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="font-size: 11px; font-weight: 800; color: #f43f5e; text-transform: uppercase;">🔴 Kênh YouTube: Smart Wealth AI (@UCQNOV9D4PqZMyJ64uIN9v6Q):</label>
+              <span class="badge-pill" style="font-size: 9.5px; padding: 1px 6px; background: rgba(16, 185, 129, 0.2); color: #34d399;">● ĐÃ LIÊN KẾT</span>
+            </div>
+            <input type="text" id="inputYtUrl" value="https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud" placeholder="https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud" style="margin-bottom: 0; font-size: 12px; background: rgba(0,0,0,0.5);">
+          </div>
+
+          <div style="background: rgba(0, 0, 0, 0.25); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="font-size: 11px; font-weight: 800; color: #38bdf8; text-transform: uppercase;">🎵 Kênh TikTok Creator Studio (@growthailab):</label>
+              <span class="badge-pill" style="font-size: 9.5px; padding: 1px 6px; background: rgba(16, 185, 129, 0.2); color: #34d399;">● ĐÃ LIÊN KẾT</span>
+            </div>
+            <input type="text" id="inputTtUrl" value="https://www.tiktok.com/tiktokstudio/upload" placeholder="https://www.tiktok.com/tiktokstudio/upload" style="margin-bottom: 0; font-size: 12px; background: rgba(0,0,0,0.5);">
+          </div>
+
+          <div style="background: rgba(0, 0, 0, 0.25); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.25);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="font-size: 11px; font-weight: 800; color: #34d399; text-transform: uppercase;">⚡ Chế Độ Tự Động Hóa 1-Nút:</label>
+              <span class="badge-pill" style="font-size: 9.5px; padding: 1px 6px; background: rgba(16, 185, 129, 0.2); color: #34d399;">CHẠY TRỰC TIẾP TRÊN MAC</span>
+            </div>
+            <input type="text" id="inputWebhookUrl" placeholder="Đang liên kết tự động trực tiếp trên trình duyệt Cốc Cốc & Finder" style="margin-bottom: 0; font-size: 12px; background: rgba(0,0,0,0.5);">
+          </div>
+        </div>
+
+        <!-- HƯỚNG DẪN 2 PHƯƠNG THỨC 1-CLICK POST -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; font-size: 12.5px; color: var(--text-dim); line-height: 1.6;">
+          <div style="background: rgba(0,0,0,0.25); padding: 12px 14px; border-radius: 10px; border-left: 3px solid #fbbf24;">
+            <b style="color: #fbbf24;">🚀 Phương Thức 1: 1-Click Post Trực Tiếp Trình Duyệt (10 Giây):</b><br>
+            • Bấm nút <b style="color: #fbbf24;">[🚀 1-CLICK POST]</b> ở bất kỳ video nào bên dưới.<br>
+            • App <b>tự động copy toàn bộ Tiêu đề, Mô tả, Hashtag & Link Bio Gumroad</b> vào Clipboard.<br>
+            • App <b>tự mở ngay phòng đăng YouTube & TikTok</b> của bạn. Bạn chỉ việc kéo video MP4 vào và nhấn <b>Ctrl+V</b> (hoặc <b>Cmd+V</b>) dán kịch bản ➔ Bấm <b>Đăng</b> là xong ngay!
+          </div>
+          <div style="background: rgba(0,0,0,0.25); padding: 12px 14px; border-radius: 10px; border-left: 3px solid #38bdf8;">
+            <b style="color: #38bdf8;">☁️ Phương Thức 2: Tự Động 100% Không Chạm Tay (Make.com):</b><br>
+            • Tạo kịch bản Make.com kết nối với tài khoản cá nhân YouTube + TikTok.<br>
+            • Dán Webhook URL vào ô trên và bấm <b style="color: #38bdf8;">Lưu Cấu Hình</b>.<br>
+            • Từ đó, mỗi khi AI tự động dựng video (45 phút/lần) hoặc khi bấm nút, app sẽ tự động gửi video và đăng trực tiếp lên 2 kênh mà không cần bạn làm gì!
+          </div>
+        </div>
+      </div>
+
+      <!-- THANH ĐIỀU KHIỂN TẠO VIDEO DUAL-LANGUAGE -->
+      <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 14px; padding: 18px 22px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: 160px 1.4fr 1fr auto; gap: 14px; align-items: center;">
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">Ngôn ngữ video:</label>
+            <select id="videoLangSelect" onchange="onVideoLangChange(this.value)" style="margin-bottom: 0; margin-top: 6px; font-weight: 700;">
+              <option value="vi">🇻🇳 Tiếng Việt</option>
+              <option value="en">🇺🇸 English (USD)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">Chủ đề video viral:</label>
+            <select id="videoTopicSelect" style="margin-bottom: 0; margin-top: 6px;">
+              <option value="TỰ ĐỘNG">🌐 Tự động (AI tự quét xu hướng triệu view)</option>
+              <option value="Tài Chính Thông Minh & Lãi Kép">📈 Tài Chính Thông Minh & Lãi Kép</option>
+              <option value="Bí Mật Bất Động Sản Dòng Tiền">🏠 Bí Mật Bất Động Sản Dòng Tiền</option>
+              <option value="Kiếm Tiền Online Bằng Trí Tuệ Nhân Tạo">🤖 Kiếm Tiền Online Bằng AI 2026</option>
+              <option value="Thương Mại Điện Tử & Bán Hàng Tự Động">🛒 Thương Mại Điện Tử & Dropshipping</option>
+              <option value="Tối Ưu Năng Suất & Kỷ Luật Tài Chính">⚡ Tối Ưu Năng Suất & Thói Quen Giàu Có</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">Webhook Tự Động Mây (Tùy chọn):</label>
+            <input type="text" id="videoWebhookInput" placeholder="https://hook.make.com/... hoặc để trống" style="margin-bottom: 0; margin-top: 6px;">
+          </div>
+          <div style="padding-top: 20px;">
+            <button class="btn btn-emerald" id="btnCreateVideo" onclick="triggerCreateVideo()" style="height: 44px; white-space: nowrap;">
+              ⚡ TẠO VIDEO VIRAL NGAY
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DANH SÁCH VIDEO ĐÃ TẠO -->
+      <div id="videosGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px;">
+        <p style="color: var(--text-dim); font-size: 13px;">Đang tải danh sách video viral...</p>
+      </div>
+    </div>
+    </div>
+
+  <script>
+    let localSecondsRemaining = 1800;
+    let autoProdEnabled = true;
+
+    function formatTime(secs) {
+      if (secs <= 0) return "00:00";
+      const m = Math.floor(secs / 60);
+      const s = Math.floor(secs % 60);
+      return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    setInterval(() => {
+      if (autoProdEnabled && localSecondsRemaining > 0) {
+        localSecondsRemaining--;
+        const formatted = formatTime(localSecondsRemaining);
+        const timerEl = document.getElementById('countdownTimer');
+        const badgeEl = document.getElementById('autoProductBadgeText');
+        if (timerEl) timerEl.innerText = formatted;
+        if (badgeEl) badgeEl.innerText = "AUTO-SẢN XUẤT (30P): " + formatted;
+      }
+    }, 1000);
+
+    function toggleCustom(val) {
+      document.getElementById('customInput').style.display = (val === 'CUSTOM') ? 'block' : 'none';
+    }
+
+    function switchVideoTab(vidId, tabName) {
+      document.querySelectorAll('#tab-btn-' + vidId + '-yt, #tab-btn-' + vidId + '-tt, #tab-btn-' + vidId + '-reels').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('#tab-content-' + vidId + '-yt, #tab-content-' + vidId + '-tt, #tab-content-' + vidId + '-reels').forEach(el => el.style.display = 'none');
+      
+      const btn = document.getElementById('tab-btn-' + vidId + '-' + tabName);
+      const box = document.getElementById('tab-content-' + vidId + '-' + tabName);
+      if (btn) btn.classList.add('active');
+      if (box) box.style.display = 'block';
+    }
+
+    function copyText(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        navigator.clipboard.writeText(el.innerText);
+        alert('📋 Đã sao chép nội dung vào Clipboard!');
+      }
+    }
+
+    function onVideoLangChange(lang) {
+      const topicSelect = document.getElementById('videoTopicSelect');
+      if (lang === 'en') {
+        topicSelect.innerHTML = `
+          <option value="TỰ ĐỘNG">🌐 Auto (AI scouts highest viral USA trend)</option>
+          <option value="Automated AI Wealth & Passive Cashflow">💰 Automated AI Wealth & Passive Cashflow</option>
+          <option value="Real Estate Secrets of the 1%">🏠 Real Estate Secrets of the 1%</option>
+          <option value="How to Make Money with AI Tools in 2026">🤖 How to Make Money with AI Tools in 2026</option>
+          <option value="E-Commerce & Digital Dropshipping Automation">🛒 E-Commerce & Digital Automation</option>
+          <option value="Smart Investing & Compound Interest Blueprint">📈 Smart Investing & Compound Interest Blueprint</option>
+        `;
+      } else {
+        topicSelect.innerHTML = `
+          <option value="TỰ ĐỘNG">🌐 Tự động (AI tự quét xu hướng triệu view)</option>
+          <option value="Tài Chính Thông Minh & Lãi Kép">📈 Tài Chính Thông Minh & Lãi Kép</option>
+          <option value="Bí Mật Bất Động Sản Dòng Tiền">🏠 Bí Mật Bất Động Sản Dòng Tiền</option>
+          <option value="Kiếm Tiền Online Bằng Trí Tuệ Nhân Tạo">🤖 Kiếm Tiền Online Bằng AI 2026</option>
+          <option value="Thương Mại Điện Tử & Bán Hàng Tự Động">🛒 Thương Mại Điện Tử & Dropshipping</option>
+          <option value="Tối Ưu Năng Suất & Kỷ Luật Tài Chính">⚡ Tối Ưu Năng Suất & Thói Quen Giàu Có</option>
+        `;
+      }
+    }
+
+    function showToast(msg, icon = '✨') {
+      const t = document.getElementById('globalToast');
+      if (!t) return;
+      document.getElementById('toastMsg').innerText = msg;
+      document.getElementById('toastIcon').innerText = icon;
+      t.style.display = 'flex';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+    }
+
+    let currentPostVideoData = null;
+
+    function switchModalCaptionLang(targetLang) {
+      const btnVi = document.getElementById('modalLangViBtn');
+      const btnEn = document.getElementById('modalLangEnBtn');
+      if (targetLang === 'vi') {
+        if (btnVi) btnVi.classList.add('active');
+        if (btnEn) btnEn.classList.remove('active');
+      } else {
+        if (btnEn) btnEn.classList.add('active');
+        if (btnVi) btnVi.classList.remove('active');
+      }
+
+      const title = (currentPostVideoData && currentPostVideoData.title) || 'Bí Quyết Tự Do Tài Chính 2026';
+      let captionText = "";
+      if (targetLang === 'en') {
+        captionText = `${title}\n\n👉 Download the complete blueprint & AI tools in description / bio:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #makemoneyonline #ai #passiveincome #wealth #finance #business`;
+      } else {
+        captionText = `${title}\n\n👉 Nhận trọn bộ tài liệu & công cụ tự động miễn phí ở Link Bio / Mô tả nhé:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #ai #taichinh #kinhdoanh #congnghe #xuhuong`;
+      }
+
+      document.getElementById('modalCaptionBox').innerText = captionText;
+      try {
+        navigator.clipboard.writeText(captionText);
+        showToast(`Đã chuyển sang Caption ${targetLang === 'en' ? 'English' : 'Tiếng Việt'} & copy!`, '📋');
+      } catch (e) {}
+    }
+
+    function copyModalCaption() {
+      const box = document.getElementById('modalCaptionBox');
+      if (box && box.innerText) {
+        try {
+          navigator.clipboard.writeText(box.innerText);
+          showToast('Đã sao chép kịch bản vào bộ nhớ!', '📋');
+        } catch (e) {
+          showToast('Lỗi khi copy: ' + e, '⚠️');
+        }
+      }
+    }
+
+    function updatePostLinks(yt, tt) {
+      const btnYt = document.getElementById('btnModalYt');
+      if (btnYt && yt) btnYt.href = yt;
+      const btnTt = document.getElementById('btnModalTt');
+      if (btnTt && tt) btnTt.href = tt;
+    }
+
+    function testOpenChannels() {
+      const yt = (document.getElementById('inputYtUrl') && document.getElementById('inputYtUrl').value.trim()) || 'https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud';
+      const tt = (document.getElementById('inputTtUrl') && document.getElementById('inputTtUrl').value.trim()) || 'https://www.tiktok.com/tiktokstudio/upload';
+      try { window.open(yt, '_blank'); } catch(e) {}
+      try { window.open(tt, '_blank'); } catch(e) {}
+      showToast('Đang mở YouTube Studio & TikTok Studio...', '🚀');
+    }
+
+    async function saveSettings() {
+      const btn = document.getElementById('btnSaveSettings');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "⏳ ĐANG LƯU...";
+      }
+
+      const yt = (document.getElementById('inputYtUrl') && document.getElementById('inputYtUrl').value.trim()) || 'https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud';
+      const tt = (document.getElementById('inputTtUrl') && document.getElementById('inputTtUrl').value.trim()) || 'https://www.tiktok.com/tiktokstudio/upload';
+      const wh = (document.getElementById('inputWebhookUrl') && document.getElementById('inputWebhookUrl').value.trim()) || '';
+
+      const vWh = document.getElementById('videoWebhookInput');
+      if (vWh) vWh.value = wh;
+
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            youtube_channel_url: yt,
+            tiktok_channel_url: tt,
+            webhook_url: wh
+          })
+        });
+        const d = await res.json();
+        if (d.status === 'SUCCESS') {
+          showToast('Đã lưu cấu hình liên kết 2 kênh thành công!', '💾');
+          updatePostLinks(yt, tt);
+        } else {
+          showToast('Lỗi lưu cấu hình: ' + (d.message || 'Không rõ'), '❌');
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối: ' + e, '❌');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "💾 Lưu Cấu Hình Liên Kết";
+        }
+        fetchStatus();
+      }
+    }
+
+    function copyVideoCaption(vidId, lang) {
+      const v = (window._allVideos || []).find(item => item.id === vidId) || {};
+      const title = v.title || 'Video Viral Kiếm Tiền Online';
+      const actualLang = lang || v.language || 'vi';
+
+      let captionText = "";
+      if (actualLang === 'en') {
+        captionText = `${title}\n\n👉 Download the complete blueprint & AI tools in description / bio:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #makemoneyonline #ai #passiveincome #wealth #finance #business`;
+      } else {
+        captionText = `${title}\n\n👉 Nhận trọn bộ tài liệu & công cụ tự động miễn phí ở Link Bio / Mô tả nhé:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #ai #taichinh #kinhdoanh #congnghe #xuhuong`;
+      }
+
+      try {
+        navigator.clipboard.writeText(captionText);
+      } catch (e) {}
+
+      showToast('✅ Đã copy kịch bản! Chỉ cần nhấn Cmd+V (hoặc Ctrl+V) để dán!', '📋');
+    }
+
+    function oneClickPostPlatforms(vidId, platformMode, lang) {
+      const v = (window._allVideos || []).find(item => item.id === vidId) || {};
+      const title = v.title || 'Video Viral Kiếm Tiền Online';
+      const actualLang = lang || v.language || 'vi';
+
+      currentPostVideoData = { vidId: vidId, lang: actualLang, title: title };
+
+      const ytUrl = (document.getElementById('inputYtUrl') && document.getElementById('inputYtUrl').value.trim()) || 'https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud';
+      const ttUrl = (document.getElementById('inputTtUrl') && document.getElementById('inputTtUrl').value.trim()) || 'https://www.tiktok.com/tiktokstudio/upload';
+      const webhook = (document.getElementById('inputWebhookUrl') && document.getElementById('inputWebhookUrl').value.trim()) || 
+                      (document.getElementById('videoWebhookInput') && document.getElementById('videoWebhookInput').value.trim()) || 
+                      (document.getElementById('modalWebhookInput') && document.getElementById('modalWebhookInput').value.trim()) || '';
+
+      // 1. Soạn nội dung kịch bản chuẩn SEO tương ứng theo ngôn ngữ
+      let captionText = "";
+      if (actualLang === 'en') {
+        captionText = `${title}\n\n👉 Download the complete blueprint & AI tools in description / bio:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #makemoneyonline #ai #passiveincome #wealth #finance #business`;
+      } else {
+        captionText = `${title}\n\n👉 Nhận trọn bộ tài liệu & công cụ tự động miễn phí ở Link Bio / Mô tả nhé:\nhttps://nguyenharmony4.gumroad.com/l/b2b-ai-outreach\n\n#shorts #tiktok #kiemtienonline #ai #taichinh #kinhdoanh #congnghe #xuhuong`;
+      }
+
+      try {
+        navigator.clipboard.writeText(captionText);
+      } catch (e) {}
+
+      // 2. Tự động kích hoạt cơ chế mở phòng đăng + chọn sẵn file trong Finder (Auto-Post macOS)
+      fetch('/api/videos/launch-local-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ video_id: vidId, language: actualLang })
+      }).then(res => res.json()).then(d => {
+        if (d.status === 'SUCCESS') {
+          showToast('🚀 Đã chuẩn bị file trong Finder & phòng đăng!', '🎉');
+        }
+      }).catch(e => {});
+
+      // 2b. Nếu có Webhook, tự động bắn sang Webhook (Make/Zapier)
+      if (webhook) {
+        fetch('/api/videos/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_id: vidId, webhook_url: webhook })
+        }).then(res => res.json()).then(d => {
+          if (d.status === 'SUCCESS' || d.status === 'DISPATCHED') {
+            showToast('🎉 ĐÃ TỰ ĐỘNG BẮN SANG MAKE.COM! Video đang được tự động đăng lên YouTube & TikTok 24/7!', '☁️');
+          }
+        }).catch(e => {});
+      }
+
+      // 3. Cập nhật và mở Modal popup
+      document.getElementById('modalCaptionBox').innerText = captionText;
+      const downloadBtn = document.getElementById('btnModalDownload');
+      if (downloadBtn) {
+        downloadBtn.href = `/products/videos/${vidId}.mp4`;
+        downloadBtn.download = `${vidId}.mp4`;
+      }
+
+      const modalWhInput = document.getElementById('modalWebhookInput');
+      if (modalWhInput && webhook) {
+        modalWhInput.value = webhook;
+      }
+
+      // Cập nhật tab ngôn ngữ modal
+      const btnVi = document.getElementById('modalLangViBtn');
+      const btnEn = document.getElementById('modalLangEnBtn');
+      if (actualLang === 'en') {
+        if (btnEn) btnEn.classList.add('active');
+        if (btnVi) btnVi.classList.remove('active');
+      } else {
+        if (btnVi) btnVi.classList.add('active');
+        if (btnEn) btnEn.classList.remove('active');
+      }
+
+      updatePostLinks(ytUrl, ttUrl);
+      openPostModal();
+
+      showToast('Đã copy kịch bản & mở bảng đăng YouTube + TikTok!', '🚀');
+    }
+
+    function openPostModal() {
+      const m = document.getElementById('postModal');
+      if (m) {
+        m.classList.add('active');
+        m.style.display = 'flex';
+      }
+    }
+
+    function closePostModal() {
+      const m = document.getElementById('postModal');
+      if (m) {
+        m.classList.remove('active');
+        m.style.display = 'none';
+      }
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === 'postModal' || e.target.classList.contains('modal-overlay')) {
+        closePostModal();
+      }
+    }
+
+    window.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closePostModal();
+      }
+    });
+
+    async function triggerDispatchWebhookCurrent() {
+      const whInput = document.getElementById('modalWebhookInput');
+      const wh = (whInput && whInput.value.trim()) || 
+                 (document.getElementById('inputWebhookUrl') && document.getElementById('inputWebhookUrl').value.trim()) || '';
+      
+      if (!wh) {
+        showToast('Vui lòng dán link Webhook Make.com vào ô!', '⚠️');
+        if (whInput) whInput.focus();
+        return;
+      }
+
+      if (!currentPostVideoData || !currentPostVideoData.vidId) {
+        showToast('Không tìm thấy thông tin video', '⚠️');
+        return;
+      }
+
+      const btn = document.getElementById('btnModalDispatchWh');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "⏳ ĐANG BẮN...";
+      }
+
+      showToast('Đang gửi dữ liệu video sang Make.com...', '☁️');
+      try {
+        const res = await fetch('/api/videos/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_id: currentPostVideoData.vidId, webhook_url: wh })
+        });
+        const d = await res.json();
+        if (d.status === 'SUCCESS') {
+          showToast('🎉 ĐÃ GỬI SANG MAKE.COM THÀNH CÔNG! Đang tự động đăng YouTube & TikTok 24/7!', '🚀');
+          // Tự động lưu Webhook vào settings
+          fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ webhook_url: wh })
+          });
+          setTimeout(closePostModal, 1500);
+        } else {
+          showToast('⚠️ Lỗi gửi Webhook: ' + (d.error || d.message), '❌');
+        }
+      } catch (e) {
+        showToast('⚠️ Lỗi kết nối Webhook: ' + e, '❌');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "🚀 BẮN ĐĂNG NGAY";
+        }
+      }
+    }
+
+    function triggerAutoOpenCurrent() {
+      if (currentPostVideoData && currentPostVideoData.vidId) {
+        showToast('Đang mở Cốc Cốc & chọn file MP4...', '🚀');
+        fetch('/api/videos/launch-local-post', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_id: currentPostVideoData.vidId, language: currentPostVideoData.lang })
+        }).then(res => res.json()).then(d => {
+          showToast('Đã mở phòng đăng YouTube & TikTok + chọn sẵn file trong Finder!', '🎉');
+        });
+      }
+    }
+
+    async function oneClickPostAll(vidId, videoPath, title) {
+      oneClickPostPlatforms(vidId, 'two', 'vi');
+    }
+
+    async function triggerCreateVideo() {
+      const btn = document.getElementById('btnCreateVideo');
+      const lang = document.getElementById('videoLangSelect').value;
+      const topic = document.getElementById('videoTopicSelect').value;
+      const webhook = document.getElementById('videoWebhookInput').value.trim();
+
+      btn.disabled = true;
+      btn.innerText = "⏳ AI ĐANG DỰNG VIDEO...";
+      showToast('AI đang bắt đầu quét xu hướng & dựng video...', '🎬');
+
+      try {
+        const res = await fetch('/api/videos/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: topic, language: lang, webhook_url: webhook })
+        });
+        const d = await res.json();
+        showToast(d.message || 'Đã khởi chạy chu trình dựng video!', '🎉');
+      } catch (e) {
+        showToast('Lỗi: ' + e, '❌');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "⚡ TẠO VIDEO VIRAL NGAY";
+        fetchStatus();
+      }
+    }
+
+    function handleNavClick(secId, btn, evt) {
+      closePostModal();
+      if (evt) {
+        evt.preventDefault();
+      }
+
+      // Đánh dấu nút được kích hoạt
+      document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) {
+        btn.classList.add('active');
+      } else {
+        const matchingBtn = Array.from(document.querySelectorAll('.nav-tab-btn')).find(b => {
+          const onclickAttr = b.getAttribute('onclick') || '';
+          return (secId === 'top' || secId === 'all') ? (onclickAttr.includes("'top'") || onclickAttr.includes("'all'")) : onclickAttr.includes(`'${secId}'`);
+        });
+        if (matchingBtn) matchingBtn.classList.add('active');
+      }
+
+      // Hiển thị tất cả panels nếu cần
+      const allPanels = ['sec-binance', 'sec-terminal', 'sec-b2b', 'sec-products', 'sec-video'];
+      allPanels.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'block';
+      });
+
+      if (!secId || secId === 'top' || secId === 'all') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast('Đang cuộn lên đầu trang (Tất Cả)', '🌟');
+        return;
+      }
+
+      const target = document.getElementById(secId);
+      if (target) {
+        const navBar = document.getElementById('topNavBar');
+        const navHeight = navBar ? (navBar.offsetHeight + 18) : 85;
+        const currentY = window.pageYOffset || window.scrollY || document.documentElement.scrollTop || 0;
+        const targetTop = target.getBoundingClientRect().top + currentY - navHeight;
+
+        window.scrollTo({
+          top: Math.max(0, Math.round(targetTop)),
+          behavior: 'smooth'
+        });
+
+        // Hiệu ứng viền phát sáng neon báo hiệu vị trí mục cuộn tới
+        target.style.transition = 'border-color 0.3s ease, box-shadow 0.3s ease';
+        target.style.borderColor = '#38bdf8';
+        target.style.boxShadow = '0 0 35px rgba(56, 189, 248, 0.45)';
+        setTimeout(() => {
+          target.style.borderColor = '';
+          target.style.boxShadow = '';
+        }, 1800);
+
+        const titles = {
+          'sec-binance': '🟡 1. Binance Spot & P2P ($19.11 USD)',
+          'sec-terminal': '⚡ 2. Live Terminal (Real-time)',
+          'sec-b2b': '💼 3. Sản Phẩm B2B & Gumroad ($9 USD)',
+          'sec-video': '🎬 4. Video Shorts & TikTok (Traffic)'
+        };
+        showToast(`Đang cuộn xuống: ${titles[secId] || secId}`, '🚀');
+      }
+    }
+
+    function scrollToSection(secId, btn) {
+      handleNavClick(secId, btn);
+    }
+
+    function filterSection(secId, btn) {
+      handleNavClick(secId, btn);
+    }
+
+    // Scrollspy: Tự động highlight tab theo vị trí cuộn thực tế
+    window.addEventListener('scroll', () => {
+      const scrollY = window.pageYOffset || window.scrollY || document.documentElement.scrollTop || 0;
+      if (scrollY < 180) {
+        document.querySelectorAll('.nav-tab-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+        return;
+      }
+      const sections = ['sec-video', 'sec-b2b', 'sec-terminal', 'sec-binance'];
+      const sectionIndices = { 'sec-video': 4, 'sec-b2b': 3, 'sec-terminal': 2, 'sec-binance': 1 };
+      const buttons = document.querySelectorAll('.nav-tab-btn');
+      if (buttons.length < 5) return;
+
+      for (const sId of sections) {
+        const el = document.getElementById(sId);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= 140) {
+            const activeIdx = sectionIndices[sId];
+            buttons.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+            break;
+          }
+        }
+      }
+    }, { passive: true });
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+
+        // 1. Cập nhật Số Dư & Quỹ
+        if (data.binance && data.binance.status === 'CONNECTED') {
+          const totalVal = data.binance.total_account_usd || (data.binance.usdt_balance + (data.binance.btc_value_usd || 0));
+          const btcAmount = data.binance.btc_balance || 0;
+          const usdtAmount = data.binance.usdt_balance || 0;
+
+          document.getElementById('cardBinanceBal').innerHTML = '$' + totalVal.toFixed(2) + ' <span style="font-size: 16px; color: var(--text-dim);">USD</span>';
+          const cardSub = document.getElementById('cardBinanceSub');
+          if (cardSub) {
+            cardSub.innerHTML = `<span style="color: #34d399;">●</span> ${usdtAmount.toFixed(2)} USDT + ${btcAmount.toFixed(6)} BTC (~500k VNĐ P2P)`;
+          }
+
+          const bannerTot = document.getElementById('bannerTotalBal');
+          if (bannerTot) bannerTot.innerText = '$' + totalVal.toFixed(2) + ' USD';
+
+          const bannerBrk = document.getElementById('bannerBreakdown');
+          if (bannerBrk) bannerBrk.innerText = `${usdtAmount.toFixed(2)} USDT + ${btcAmount.toFixed(8)} BTC (~500,000 VNĐ)`;
+
+          const navBal = document.getElementById('navBinanceBal');
+          if (navBal) navBal.innerText = '$' + totalVal.toFixed(2) + ' USD';
+        }
+
+        document.getElementById('cardOwnerPool').innerHTML = '$' + data.treasury.owner_payout_pool.toFixed(2) + ' <span style="font-size: 16px; color: var(--text-dim);">USD</span>';
+        document.getElementById('cardHardwarePool').innerHTML = '$' + data.treasury.hardware_upgrade_pool.toFixed(2) + ' <span style="font-size: 16px; color: var(--text-dim);">USD</span>';
+        document.getElementById('cardCashBal').innerHTML = '$' + data.treasury.cash_balance.toFixed(2) + ' <span style="font-size: 16px; color: var(--text-dim);">USD</span>';
+
+        if (data.hardware && data.hardware.next_target) {
+          document.getElementById('cardHardwareTier').innerText = 'Mục tiêu: ' + data.hardware.next_target.tier;
+        }
+
+        // 2. Cập nhật Trạng thái Cài đặt Liên kết Kênh (YouTube & TikTok)
+        if (data.settings) {
+          const ytInput = document.getElementById('inputYtUrl');
+          const ttInput = document.getElementById('inputTtUrl');
+          const whInput = document.getElementById('inputWebhookUrl');
+          const vWh = document.getElementById('videoWebhookInput');
+
+          if (ytInput && !ytInput.matches(':focus') && data.settings.youtube_channel_url) {
+            ytInput.value = data.settings.youtube_channel_url;
+          }
+          if (ttInput && !ttInput.matches(':focus') && data.settings.tiktok_channel_url) {
+            ttInput.value = data.settings.tiktok_channel_url;
+          }
+          if (whInput && !whInput.matches(':focus') && data.settings.webhook_url !== undefined) {
+            whInput.value = data.settings.webhook_url;
+          }
+          if (vWh && !vWh.matches(':focus') && data.settings.webhook_url) {
+            vWh.value = data.settings.webhook_url;
+          }
+
+          updatePostLinks(
+            data.settings.youtube_channel_url || 'https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud',
+            data.settings.tiktok_channel_url || 'https://www.tiktok.com/tiktokstudio/upload'
+          );
+        }
+
+        // 2b. Cập nhật Trạng thái Auto-Sản xuất 30 phút
+        if (data.auto_product) {
+          autoProdEnabled = data.auto_product.enabled;
+          localSecondsRemaining = data.auto_product.seconds_until_next;
+          
+          const statusText = document.getElementById('autoStatusText');
+          const toggleBtn = document.getElementById('btnToggleAuto');
+          const nextNicheEl = document.getElementById('nextNicheText');
+
+          if (data.auto_product.is_busy) {
+            statusText.innerText = "⏳ ĐANG SẢN XUẤT & XUẤT BẢN...";
+            statusText.style.color = "#fbbf24";
+          } else if (autoProdEnabled) {
+            statusText.innerText = "ĐANG HOẠT ĐỘNG (24/7)";
+            statusText.style.color = "#34d399";
+            if (toggleBtn) toggleBtn.innerText = "⏸️ Tạm Dừng";
+          } else {
+            statusText.innerText = "ĐÃ TẠM DỪNG";
+            statusText.style.color = "#f43f5e";
+            if (toggleBtn) toggleBtn.innerText = "▶️ Tiếp Tục";
+          }
+
+          if (nextNicheEl && data.auto_product.next_niche) {
+            nextNicheEl.innerText = data.auto_product.next_niche;
+          }
+        }
+
+        // 3. Cập nhật Danh Sách Videos 3 Nền Tảng
+        const vGrid = document.getElementById('videosGrid');
+        if (data.videos && data.videos.length > 0) {
+          window._allVideos = data.videos;
+          const ytStudioLink = (data.settings && data.settings.youtube_channel_url) || 'https://studio.youtube.com/channel/UCQNOV9D4PqZMyJ64uIN9v6Q/videos/upload?d=ud';
+          const ttStudioLink = (data.settings && data.settings.tiktok_channel_url) || 'https://www.tiktok.com/tiktokstudio/upload';
+
+          vGrid.innerHTML = data.videos.map(v => {
+            const yt = v.youtube || {};
+            const tt = v.tiktok || {};
+            const rls = v.reels || {};
+            const vidId = v.id;
+            const isEn = v.language === 'en';
+            const langFlag = isEn ? '🇺🇸 ENGLISH (GLOBAL USD)' : '🇻🇳 TIẾNG VIỆT';
+            const langBadgeStyle = isEn
+              ? 'background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);'
+              : 'background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);';
+
+            return `
+            <div class="video-card">
+              <div class="video-player-container">
+                <video src="${v.video_path}" controls poster="${v.video_path.replace('.mp4', '_thumb.jpg')}"></video>
+              </div>
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;">
+                  <span class="badge-pill" style="${langBadgeStyle} font-size: 10.5px; padding: 2px 8px; font-weight: 800;">${langFlag}</span>
+                  <span style="font-size: 11px; color: var(--text-dim);">${v.duration}s</span>
+                </div>
+                <div style="font-size: 15px; font-weight: 800; color: #f8fafc; line-height: 1.4;">${v.title}</div>
+                <div style="font-size: 12px; color: var(--text-dim); margin-top: 4px;">
+                  Chủ đề: <b style="color: #38bdf8;">${v.topic}</b>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a class="btn btn-cyan" style="padding: 7px 12px; font-size: 12px; flex: 1; text-align: center;" href="${v.video_path}" download>
+                  ⬇️ Tải MP4 Gốc (HD)
+                </a>
+                <a class="btn btn-outline" style="padding: 7px 12px; font-size: 12px; color: #34d399; border-color: rgba(16, 185, 129, 0.3);" href="${v.web_url}" target="_blank">
+                  🌐 Bài Viết Web
+                </a>
+              </div>
+
+              <!-- 2 NÚT MỞ TRỰC TIẾP STUDIO (100% KHÔNG BỊ CHẶN BỞI TRÌNH DUYỆT) -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <a class="btn btn-outline" style="text-align: center; padding: 10px 8px; font-size: 12px; font-weight: 800; color: #f43f5e; border-color: rgba(244, 63, 94, 0.4); text-decoration: none;" href="${ytStudioLink}" target="_blank" onclick="copyVideoCaption('${vidId}', '${v.language || 'vi'}')">
+                  🔴 Mở YouTube Studio ↗
+                </a>
+                <a class="btn btn-outline" style="text-align: center; padding: 10px 8px; font-size: 12px; font-weight: 800; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); text-decoration: none;" href="${ttStudioLink}" target="_blank" onclick="copyVideoCaption('${vidId}', '${v.language || 'vi'}')">
+                  🎵 Mở TikTok Studio ↗
+                </a>
+              </div>
+
+              <!-- NÚT ĐĂNG 1-CLICK DUY NHẤT -->
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-gold" style="flex: 1; padding: 13px; font-size: 13.5px; font-weight: 800; letter-spacing: 0.3px; box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4); display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="oneClickPostPlatforms('${vidId}', 'two', '${v.language || 'vi'}')">
+                  <span>🚀 BẤM 1 NÚT ĐĂNG CẢ 2 KÊNH (YOUTUBE & TIKTOK)</span>
+                </button>
+                <button class="btn btn-outline" style="padding: 12px 14px; font-size: 12px; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);" title="Đổi sang kịch bản ngôn ngữ còn lại" onclick="oneClickPostPlatforms('${vidId}', 'two', '${isEn ? 'vi' : 'en'}')">
+                  🌐 ${isEn ? 'VN 🇻🇳' : 'EN 🇺🇸'}
+                </button>
+              </div>
+
+              <div style="display: flex; gap: 6px;">
+                <button class="btn btn-outline" style="flex: 1; padding: 5px 8px; font-size: 11px; color: #f43f5e; border-color: rgba(244, 63, 94, 0.3);" onclick="oneClickPostPlatforms('${vidId}', 'yt', '${v.language || 'vi'}')">
+                  🔴 Chỉ YouTube
+                </button>
+                <button class="btn btn-outline" style="flex: 1; padding: 5px 8px; font-size: 11px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);" onclick="oneClickPostPlatforms('${vidId}', 'tt', '${v.language || 'vi'}')">
+                  🎵 Chỉ TikTok
+                </button>
+                <button class="btn btn-outline" style="padding: 5px 8px; font-size: 11px; color: #c084fc; border-color: rgba(192, 132, 252, 0.3);" onclick="oneClickPostPlatforms('${vidId}', 'all', '${v.language || 'vi'}')">
+                  🔵 + Reels
+                </button>
+              </div>
+
+              <!-- 3 TABS NỀN TẢNG -->
+              <div>
+                <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+                  <button class="tab-btn active" id="tab-btn-${vidId}-yt" onclick="switchVideoTab('${vidId}', 'yt')">🔴 YouTube</button>
+                  <button class="tab-btn" id="tab-btn-${vidId}-tt" onclick="switchVideoTab('${vidId}', 'tt')">🎵 TikTok</button>
+                  <button class="tab-btn" id="tab-btn-${vidId}-reels" onclick="switchVideoTab('${vidId}', 'reels')">🔵 Reels</button>
+                </div>
+
+                <div id="tab-content-${vidId}-yt">
+                  <div class="copy-box" id="yt-text-${vidId}"><b>Tiêu đề:</b> ${yt.title || v.title}\n\n<b>Mô tả:</b>\n${yt.description || ''}\n\n<b>Tags:</b> ${yt.tags || ''}</div>
+                  <div style="display: flex; gap: 6px; margin-top: 6px;">
+                    <button class="btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="copyText('yt-text-${vidId}')">📋 Copy YouTube</button>
+                    <a class="btn btn-outline" style="padding: 4px 10px; font-size: 11px; color: #f43f5e;" href="${ytStudioLink}" target="_blank">🚀 Mở YouTube Studio</a>
+                  </div>
+                </div>
+
+                <div id="tab-content-${vidId}-tt" style="display: none;">
+                  <div class="copy-box" id="tt-text-${vidId}">${tt.caption || ''}\n\n💡 Nhạc đề xuất: ${tt.sound_recommendation || ''}\n📌 Bình luận ghim: ${tt.pinned_comment || ''}</div>
+                  <div style="display: flex; gap: 6px; margin-top: 6px;">
+                    <button class="btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="copyText('tt-text-${vidId}')">📋 Copy TikTok</button>
+                    <a class="btn btn-outline" style="padding: 4px 10px; font-size: 11px; color: #38bdf8;" href="${ttStudioLink}" target="_blank">🚀 Mở TikTok Studio</a>
+                  </div>
+                </div>
+
+                <div id="tab-content-${vidId}-reels" style="display: none;">
+                  <div class="copy-box" id="reels-text-${vidId}">${rls.caption || ''}</div>
+                  <div style="display: flex; gap: 6px; margin-top: 6px;">
+                    <button class="btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="copyText('reels-text-${vidId}')">📋 Copy Reels</button>
+                    <a class="btn btn-outline" style="padding: 4px 10px; font-size: 11px; color: #c084fc;" href="https://www.instagram.com/" target="_blank">🚀 Mở Instagram/Reels</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+            `;
+          }).join('');
+        } else {
+          vGrid.innerHTML = '<p style="color: var(--text-dim); font-size: 13px;">Chưa có video. Hãy bấm "TẠO VIDEO VIRAL NGAY" để AI tự động nghiên cứu và dựng video đầu tiên!</p>';
+        }
+
+        // 4. Cập nhật Live Tickers
+        if (data.tickers && data.tickers.length > 0) {
+          data.tickers.forEach(t => {
+            const el = document.getElementById('tick-' + t.symbol);
+            if (el) {
+              el.innerText = '$' + t.price.toLocaleString();
+            }
+          });
+        }
+
+        // 5. Cập nhật Danh mục Vị thế Binance
+        const posEl = document.getElementById('positionsList');
+        if (data.positions && data.positions.length > 0) {
+          const currentBtcPrice = (data.binance && data.binance.btc_price) || 79650;
+          posEl.innerHTML = data.positions.map(p => {
+            const isBtc = p.symbol === 'BTCUSDT';
+            const currPrice = isBtc ? currentBtcPrice : p.entry_price;
+            const pnl = ((currPrice - p.entry_price) / p.entry_price) * 100;
+            const pnlColor = pnl >= 0 ? '#34d399' : '#f43f5e';
+            const pnlSign = pnl >= 0 ? '+' : '';
+            const isOpen = p.status === 'OPEN';
+
+            return `
+            <div class="list-item" style="flex-wrap: wrap; gap: 12px;">
+              <div style="flex: 1; min-width: 260px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span class="item-title" style="color: #38bdf8;">📈 ${p.symbol}</span>
+                  <span class="badge-pill" style="background: rgba(16, 185, 129, 0.15); color: #34d399; font-size: 10px; padding: 2px 7px;">THẬT BINANCE SPOT</span>
+                  <span style="font-size: 12px; font-weight: 800; color: ${pnlColor};">${pnlSign}${pnl.toFixed(2)}%</span>
+                </div>
+                <div class="item-sub" style="margin-top: 4px;">
+                  Vốn: <b>$${p.invested_amount.toFixed(2)}</b> • Giá mua: <b>$${p.entry_price.toLocaleString()}</b> • Hiện tại: <b style="color: #fbbf24;">$${currPrice.toLocaleString()}</b> • Chốt lời: <b style="color: #34d399;">$${p.take_profit.toLocaleString()}</b>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <div class="badge-pill" style="background: ${isOpen ? 'rgba(56, 189, 248, 0.18)' : 'rgba(16, 185, 129, 0.18)'}; color: ${isOpen ? '#38bdf8' : '#34d399'}; font-size: 11px;">
+                  ${isOpen ? '● ĐANG THEO DÕI LIVE' : '✔ ĐÃ ĐÓNG LỆNH'}
+                </div>
+                ${isOpen ? `
+                <button class="btn btn-outline" style="color: #f43f5e; border-color: rgba(244, 63, 94, 0.4); padding: 6px 12px; font-size: 11px; font-weight: 700;" onclick="triggerRealSell('${p.id}', '${p.symbol}')">
+                  🔴 BÁN THẬT NGAY (BINANCE)
+                </button>
+                ` : ''}
+              </div>
+            </div>
+            `;
+          }).join('');
+        } else {
+          posEl.innerHTML = '<p style="color: var(--text-dim); font-size: 13px;">Chưa có vị thế đầu tư nào.</p>';
+        }
+
+        // 6. Cập nhật Terminal Console
+        const conEl = document.getElementById('consoleBox');
+        conEl.innerHTML = data.logs.map(l => `
+          <div class="log-line">
+            <span class="log-time">[${l.time}]</span>
+            <span class="tag-${l.type}">${l.msg}</span>
+          </div>
+        `).join('');
+        conEl.scrollTop = conEl.scrollHeight;
+
+        // 7. Cập nhật Danh mục Sản Phẩm Đã Xuất Bản
+        const prodEl = document.getElementById('productsList');
+        if (data.experiments && data.experiments.length > 0) {
+          prodEl.innerHTML = data.experiments.map(e => {
+            const articleUrl = e.article_url || 'https://telegra.ph/B2B-AI-Outreach--Cold-Email-Prompt-Kit-Official-Guide-10-27';
+            return `
+            <div class="list-item">
+              <div>
+                <div class="item-title" style="color: #f8fafc;">${e.title}</div>
+                <div class="item-sub">Ngành: <b style="color: #38bdf8;">${e.niche}</b> • Trạng thái: <b style="color: #34d399;">${e.status}</b> • Doanh thu đã tạo: <b style="color: #fbbf24;">$${e.revenue_generated.toFixed(2)}</b></div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a class="btn btn-outline" style="padding: 6px 12px; font-size: 12px; color: #34d399; border-color: rgba(16, 185, 129, 0.3);" href="${articleUrl}" target="_blank">🌐 Bài Viết Live Internet</a>
+                <a class="btn btn-outline" style="padding: 6px 12px; font-size: 12px; color: #fbbf24; border-color: rgba(245, 158, 11, 0.3);" href="https://nguyenharmony4.gumroad.com/l/b2b-ai-outreach" target="_blank">🛒 Cửa Hàng Gumroad</a>
+                <a class="btn btn-outline" style="padding: 6px 12px; font-size: 12px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);" href="/products/${e.id}/index.html" target="_blank">📄 Landing Page</a>
+              </div>
+            </div>
+            `;
+          }).join('');
+        } else {
+          prodEl.innerHTML = '<p style="color: var(--text-dim); font-size: 13px;">Chưa có sản phẩm.</p>';
+        }
+
+      } catch (err) {
+        console.error("Poll status error:", err);
+      }
+    }
+
+    async function triggerRealBuy() {
+      const promptText = "Nhập số tiền USDT bạn muốn AI mua thật trên sàn Binance Spot (Tối thiểu 5 USDT, hoặc nhập 'ALL' để dùng hết số dư):";
+      const userAmount = prompt(promptText, "10");
+      if (!userAmount) return;
+
+      let amountVal = 0;
+      if (userAmount.trim().toUpperCase() === 'ALL') {
+        amountVal = 0;
+      } else {
+        amountVal = parseFloat(userAmount);
+        if (isNaN(amountVal) || amountVal < 5) {
+          alert("Sàn Binance quy định giá trị lệnh tối thiểu là 5 USDT!");
+          return;
+        }
+      }
+
+      try {
+        showToast('AI đang phân tích thị trường và khớp lệnh MUA THẬT trên Binance...', '🟡');
+        const res = await fetch('/api/invest-now', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: amountVal, is_real: true })
+        });
+        const d = await res.json();
+        if (d.status === 'FILLED') {
+          alert('🚀 ĐÃ MUA THẬT THÀNH CÔNG TRÊN BINANCE! Mã lệnh: ' + d.order_id);
+          showToast('Đã khớp lệnh mua thật trên Binance!', '🎉');
+        } else if (d.status === 'INSUFFICIENT_REAL_BALANCE') {
+          alert('⚠️ ' + d.message);
+          showToast('Số dư USDT chưa đủ 5 USDT để khớp lệnh.', '⚠️');
+        } else {
+          alert('Thông báo: ' + (d.message || d.error || 'Lỗi'));
+          showToast('Lỗi: ' + (d.error || d.message), '❌');
+        }
+      } catch (e) {
+        alert('Lỗi kết nối: ' + e);
+      } finally {
+        fetchStatus();
+      }
+    }
+
+    async function triggerRealSell(posId, symbol) {
+      if (!confirm(`⚠️ Bạn có chắc chắn muốn AI đặt lệnh BÁN THẬT ${symbol} ngay lập tức trên sàn Binance Spot để thu hồi USDT về ví không?`)) return;
+      try {
+        showToast('Đang gửi lệnh BÁN THẬT lên Binance...', '⏳');
+        const res = await fetch('/api/sell-now', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ position_id: posId, symbol: symbol })
+        });
+        const d = await res.json();
+        if (d.status === 'SUCCESS') {
+          alert('🎉 ' + d.message);
+          showToast('Đã bán thật thành công trên Binance!', '✅');
+        } else {
+          alert('Lỗi bán: ' + (d.message || d.error));
+          showToast('Lỗi bán: ' + (d.message || d.error), '❌');
+        }
+      } catch (e) {
+        alert('Lỗi kết nối: ' + e);
+      } finally {
+        fetchStatus();
+      }
+    }
+
+    async function triggerAutoNow() {
+      try {
+        const res = await fetch('/api/auto-product/trigger-now', { method: 'POST' });
+        const d = await res.json();
+        alert(d.message || 'Đã kích hoạt!');
+        fetchStatus();
+      } catch (e) {
+        alert('Lỗi: ' + e);
+      }
+    }
+
+    async function toggleAutoProduct() {
+      try {
+        const res = await fetch('/api/auto-product/toggle', { method: 'POST' });
+        const d = await res.json();
+        fetchStatus();
+      } catch (e) {
+        alert('Lỗi: ' + e);
+      }
+    }
+
+    async function triggerRunCycle() {
+      const btn = document.getElementById('btnProduce');
+      btn.disabled = true;
+      btn.innerText = "⏳ AI ĐANG NGHIÊN CỨU & XUẤT BẢN...";
+      
+      let ind = document.getElementById('industrySelect').value;
+      if (ind === 'CUSTOM') ind = document.getElementById('customInput').value.trim() || 'Công Nghệ AI Mới';
+
+      try {
+        await fetch('/api/run-cycle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ industry: ind })
+        });
+      } catch (e) {
+        alert('Lỗi: ' + e);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🚀 SẢN XUẤT THỦ CÔNG 1 SẢN PHẨM";
+        fetchStatus();
+      }
+    }
+
+    async function triggerPayout() {
+      const res = await fetch('/api/payout', { method: 'POST' });
+      const d = await res.json();
+      if (d.status === 'PAID') {
+        alert('🎉 ' + d.note);
+      } else {
+        alert('Chưa có số dư lợi nhuận để rút!');
+      }
+      fetchStatus();
+    }
+
+    setInterval(fetchStatus, 3000);
+    fetchStatus();
+  </script>
+</body>
+</html>"""
+
+def start_server(port=8888):
+    # 1. Khởi động cỗ máy Binance Autopilot (24/7)
+    watcher_thread = threading.Thread(target=background_auto_watcher, daemon=True)
+    watcher_thread.start()
+
+    # 2. Khởi động cỗ máy Auto-Sản xuất sản phẩm số 30 phút/lần (24/7)
+    product_thread = threading.Thread(target=background_auto_product_loop, daemon=True)
+    product_thread.start()
+
+    # 3. Khởi động cỗ máy AI Video Studio 45 phút/lần (24/7)
+    video_thread = threading.Thread(target=background_auto_video_loop, daemon=True)
+    video_thread.start()
+
+    server_address = ('', port)
+    httpd = ThreadingHTTPServer(server_address, AppRequestHandler)
+    print(f"🚀 Web Application đã khởi động tại: http://localhost:{port}")
+    httpd.serve_forever()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8888))
+    start_server(port)

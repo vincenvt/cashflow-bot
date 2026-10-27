@@ -1,0 +1,10 @@
+{
+  "title": "Airbnb Dynamic Pricing & Competitor Scraping Template",
+  "price_usd": 29.99,
+  "description": "An advanced Google Sheets and Notion template suite combined with a low-code scraping guide that helps short-term rental hosts automatically track local competitor occupancy rates, seasonal pricing trends, and calculate optimal nightly rates to maximize RevPAR.",
+  "deliverable_file": "/Users/macbook/.gemini/antigravity/scratch/autonomous-cashflow-agent/products/exp_2a3fee37/product_deliverable.md",
+  "model_used": "gemini-flash-lite-latest",
+  "tokens_consumed": 2509,
+  "actual_cost_usd": 0.000711,
+  "created_at": "2026-10-27T07:53:23.176594"
+}

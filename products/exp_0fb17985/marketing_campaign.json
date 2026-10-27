@@ -1,0 +1,26 @@
+{
+  "reddit_post": {
+    "target_subreddits": [
+      "r/dropship",
+      "r/Entrepreneur",
+      "r/sideproject"
+    ],
+    "title": "How I built a system to scrape 500+ hidden-gem dropshipping products with zero ad saturation (and why I'm sharing the raw data)",
+    "body_markdown": "Hey everyone, \n\nLike many of you, I spent the last few years burning money on Facebook and TikTok ads trying to find that one winning product. The problem? By the time a product hits Dropispy, Minea, or AdSpy, it's already saturated. The margins are dead, and CPCs are through the roof.\n\nThree months ago, I decided to stop guessing. I built an automated data-scraping pipeline combined with manual filtering to hunt down early-stage products before they trend. \n\n**Here is the exact framework I used to vet them:**\n1. **Ad Saturation Check:** Must be running on fewer than 5 active ad libraries globally.\n2. **Engagement Velocity:** Organic TikTok/Meta views growing >300% week-over-week with high comment-to-like ratios.\n3. **Supplier Verification:** Direct source confirmation with 7-12 day ePacket/line shipping.\n\nInstead of keeping this to myself, I compiled every single verified find into a clean, weekly-updated CSV database for Q3-Q4. It includes direct supplier links and competitor ad creative URLs so you don't have to waste hours digging.\n\nIf you want to skip the testing phase and grab the current list of 500+ hidden gems, you can get instant access here for just $29.99 via PayPal: [/products/exp_0fb17985/index.html](/products/exp_0fb17985/index.html).\n\nLet me know in the comments if you have any questions about the product-research process—happy to share more insights!"
+  },
+  "twitter_thread": [
+    "Most dropshippers fail because they find products on tools that are 2 weeks too late. By the time you see a winning ad, the market is already saturated and CPAs are through the roof. \n\nHere is how I stopped burning ad budget and built a hidden-gem pipeline 🧵👇",
+    "The 3 metrics that actually matter for a Q3-Q4 winner:\n\n1️⃣ Low Ad Saturation (active on <5 ad accounts)\n2️⃣ High Organic Velocity (300%+ weekly engagement growth on TikTok/Meta)\n3️⃣ Logistics Proof (verified fast-shipping suppliers only)\n\nStop selling generic kitchen gadgets.",
+    "Instead of spending 40 hours a week doom-scrolling TikTok Ad Library, I automated the tracking process and manually verified top-tier suppliers.\n\nThe result? A living database of products that are just about to blow up, complete with competitor ad links.",
+    "I packaged this entire Q3-Q4 dataset into a clean CSV file. Over 500+ verified products updated weekly so you can launch winning campaigns this weekend without the guesswork.",
+    "Grab the Global Winning Dropshipping Product Database (Q3-Q4) instantly for only $29.99 via PayPal:\n\n👉 [/products/exp_0fb17985/index.html](/products/exp_0fb17985/index.html)\n\nInstant download. No fluff. Just data."
+  ],
+  "indiehackers_story": {
+    "title": "From Ad-Spend Burnout to Selling a Curated Dropshipping Database: A Solopreneur's Data Play",
+    "content": "For the past two years, I was the classic struggling e-commerce operator. I had great store designs, decent copywriting skills, but my product research was a disaster. I relied on public spy tools, launching products that had already peaked.\n\nRealizing that 'selling picks and shovels' during a gold rush is often more profitable than digging, I pivoted. I spent my weekends writing Python scrapers and setting up filters to catch products at the very bottom of their growth curve—before the gurus talk about them.\n\nWhen friends in the e-commerce space started begging for my CSV exports, I realized I had a digital product on my hands. I cleaned up the data, added direct supplier contacts and competitor ad links, and launched the Global Winning Dropshipping Product Database.\n\nIt's priced low ($29.99) to make it a no-brainer for bootstrapped founders, and updated weekly. Building micro-SaaS and digital info-products around your own workflow bottlenecks is truly the best way to validate and ship fast."
+  },
+  "direct_pitch_email": {
+    "subject": "Stop testing saturated products (Q3-Q4 winning data inside)",
+    "body": "Hi [Name],\n\nI noticed you're scaling your e-commerce brand, and let's be honest: finding a true winning product right now feels harder than ever. Most spy tools just show you what's already oversaturated.\n\nTo solve this, I built the Global Winning Dropshipping Product Database—a weekly-updated CSV containing 500+ hidden-gem products with low ad saturation, high engagement on TikTok/Meta, and verified fast-shipping suppliers.\n\nYou can grab instant access to the current Q3-Q4 dataset for just $29.99 via PayPal here: [/products/exp_0fb17985/index.html](/products/exp_0fb17985/index.html)\n\nBest,\n[Your Name]"
+  }
+}

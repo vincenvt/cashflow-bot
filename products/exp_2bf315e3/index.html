@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>B2B AI Outreach & Cold Email Prompt Kit for SaaS Founders</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #10b981;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 720px;
+      margin: 60px auto;
+      padding: 0 20px;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.2);
+      color: #60a5fa;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      border: 1px solid rgba(96, 165, 250, 0.3);
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 16px;
+    }
+    p.lead {
+      font-size: 18px;
+      color: var(--text-muted);
+      margin-bottom: 32px;
+    }
+    .pricing-card {
+      background: var(--card-bg);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    .price {
+      font-size: 48px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .price-sub {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    .features {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 32px 0;
+    }
+    .features li {
+      padding: 10px 0;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+    }
+    .features li:last-child {
+      border-bottom: none;
+    }
+    .features li::before {
+      content: "✓";
+      color: var(--accent);
+      font-weight: bold;
+      margin-right: 12px;
+    }
+    .paypal-btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #0070ba;
+      color: #ffffff;
+      padding: 16px;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .paypal-btn:hover {
+      background: #005ea6;
+    }
+    .guarantee {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="badge">🚀 B2B SaaS Growth Kit</div>
+    <h1>B2B AI Outreach & Cold Email Prompt Kit for SaaS Founders</h1>
+    <p class="lead">Hệ thống kịch bản Outbound B2B, Prompt Engine tối ưu cho Claude 3.5 & GPT-4o, và thiết lập hạ tầng DNS tăng tỷ lệ mở email lên trên 65%.</p>
+
+    <div class="pricing-card">
+      <div class="price">$14.99 <span style="font-size: 20px; color: var(--text-muted); font-weight: normal;">USD</span></div>
+      <div class="price-sub">Thanh toán 1 lần duy nhất • Sử dụng trọn đời • Cập nhật miễn phí</div>
+
+      <ul class="features">
+        <li>Cấu hình DNS Chuẩn Chỉnh (SPF, DKIM, DMARC) chống rơi vào Spam</li>
+        <li>Lịch trình Warm-up Email tự động chi tiết theo từng tuần</li>
+        <li>50+ Prompts B2B tối ưu hóa chuyển đổi cho Claude 3.5 Sonnet & GPT-4o</li>
+        <li>Kịch bản Follow-up 3 bước tự động hóa (Day 3, Day 7, Day 14)</li>
+        <li>Tương thích 100% với Instantly, Smartlead, Clay & Lemlist</li>
+      </ul>
+
+      <!-- Form thanh toán PayPal trực tiếp vào email của Chủ sở hữu -->
+      <form action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank">
+        <input type="hidden" name="cmd" value="_xclick">
+        <input type="hidden" name="business" value="nguyenngochung.pvmtc@gmail.com">
+        <input type="hidden" name="item_name" value="B2B AI Outreach & Cold Email Prompt Kit for SaaS Founders">
+        <input type="hidden" name="item_number" value="exp_2bf315e3">
+        <input type="hidden" name="amount" value="14.99">
+        <input type="hidden" name="currency_code" value="USD">
+        <input type="hidden" name="no_shipping" value="1">
+        <button type="submit" class="paypal-btn">Thanh toán $14.99 bằng PayPal</button>
+      </form>
+
+      <div class="guarantee">🔒 Giao dịch bảo mật 100% qua PayPal Checkout. Tiền thanh toán chuyển thẳng về người bán.</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "title": "Airbnb Automated Guest Messaging & AI Review Generation System",
+  "price_usd": 19.99,
+  "description": "A ready-to-deploy Zapier & Make.com automation template integrated with OpenAI that auto-replies to common guest inquiries within 2 minutes and automatically crafts personalized 5-star review requests post-checkout.",
+  "deliverable_file": "/Users/macbook/.gemini/antigravity/scratch/autonomous-cashflow-agent/products/exp_05feac6b/product_deliverable.md",
+  "model_used": "gemini-flash-lite-latest",
+  "tokens_consumed": 2452,
+  "actual_cost_usd": 0.000695,
+  "created_at": "2026-10-27T07:55:31.517296"
+}

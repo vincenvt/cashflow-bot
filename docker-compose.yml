@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  bot-kiem-tien:
+    build: .
+    container_name: bot-kiem-tien-247
+    restart: always
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./db:/app/db
+      - ./products:/app/products
+    env_file:
+      - .env

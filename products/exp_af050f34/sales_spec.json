@@ -1,0 +1,10 @@
+{
+  "title": "B2B Outbound Engine: Cold Email Personalization Automation Kit",
+  "price_usd": 39.0,
+  "description": "Giải quyết tỷ lệ phản hồi cực thấp từ việc gửi Cold Email hàng loạt. Kịch bản tự động hóa (Make.com + OpenAI) giúp phân tích hồ sơ LinkedIn và trang web của Lead B2B, từ đó tự động viết dòng mở đầu (icebreaker) siêu cá nhân hóa dựa trên tin tức hoặc hoạt động gần đây của đối tác.",
+  "deliverable_file": "/Users/macbook/.gemini/antigravity/scratch/autonomous-cashflow-agent/products/exp_af050f34/product_deliverable.md",
+  "model_used": "gemini-3.5-flash",
+  "tokens_consumed": 3063,
+  "actual_cost_usd": 0.00116,
+  "created_at": "2026-10-27T06:08:45.813640"
+}
