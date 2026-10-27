@@ -32,7 +32,24 @@ class RealExchangeEngine:
                             elif k.strip() == "BINANCE_API_SECRET" and not self.api_secret:
                                 self.api_secret = v.strip()
 
-        self.base_url = "https://api.binance.com"
+        self.endpoints = [
+            "https://api.binance.com",
+            "https://api1.binance.com",
+            "https://api2.binance.com",
+            "https://api3.binance.com"
+        ]
+        self.base_url = self.endpoints[0]
+
+    def _get_headers(self, is_post: bool = False) -> Dict[str, str]:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Accept": "application/json"
+        }
+        if self.api_key:
+            headers["X-MBX-APIKEY"] = self.api_key
+        if is_post:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        return headers
 
     def _sign_query(self, params: Dict[str, Any]) -> str:
         """Ký xác thực yêu cầu bằng mã bí mật HMAC SHA256."""
@@ -45,44 +62,71 @@ class RealExchangeEngine:
         ).hexdigest()
         return f"{query_str}&signature={signature}"
 
+    def _execute_api(self, path: str, params: Optional[Dict[str, Any]] = None, method: str = "GET") -> Dict[str, Any]:
+        """Thực hiện gọi API Binance với cơ chế tự động chuyển mirror fallback và browser User-Agent."""
+        last_error = None
+        for base in self.endpoints:
+            try:
+                if method == "GET":
+                    query_str = self._sign_query(params or {}) if self.api_secret else urllib.parse.urlencode(params or {})
+                    url = f"{base}{path}?{query_str}" if query_str else f"{base}{path}"
+                    req = urllib.request.Request(url, headers=self._get_headers(is_post=False))
+                else:
+                    signed_params = self._sign_query(params or {})
+                    url = f"{base}{path}"
+                    req = urllib.request.Request(
+                        url,
+                        data=signed_params.encode("utf-8"),
+                        headers=self._get_headers(is_post=True),
+                        method="POST"
+                    )
+
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except Exception as e:
+                last_error = e
+                continue
+        raise last_error or Exception("Failed to connect to Binance API across all mirrors")
+
     def check_connection_and_balance(self) -> Dict[str, Any]:
         """Kiểm tra kết nối tài khoản thật và xem số dư USDT khả dụng."""
         if not self.api_key or not self.api_secret:
             return {"status": "NO_KEYS", "message": "Chưa điền API Key và Secret Key của sàn."}
 
-        signed_params = self._sign_query({})
-        url = f"{self.base_url}/api/v3/account?{signed_params}"
-        req = urllib.request.Request(url, headers={"X-MBX-APIKEY": self.api_key})
-
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                balances = data.get("balances", [])
-                usdt_bal = next((float(b["free"]) for b in balances if b["asset"] == "USDT"), 0.0)
-                btc_bal = next((float(b["free"]) for b in balances if b["asset"] == "BTC"), 0.0)
+            data = self._execute_api("/api/v3/account", params={})
+            balances = data.get("balances", [])
+            usdt_bal = next((float(b["free"]) for b in balances if b["asset"] == "USDT"), 0.0)
+            btc_bal = next((float(b["free"]) for b in balances if b["asset"] == "BTC"), 0.0)
 
-                # Lấy giá BTC/USDT hiện tại để tính tổng giá trị tài sản
-                btc_price = 0.0
+            # Lấy giá BTC/USDT hiện tại để tính tổng giá trị tài sản
+            btc_price = 0.0
+            for base in self.endpoints:
                 try:
-                    price_req = urllib.request.urlopen(f"{self.base_url}/api/v3/ticker/price?symbol=BTCUSDT", timeout=5)
-                    btc_price = float(json.loads(price_req.read().decode("utf-8")).get("price", 0.0))
+                    price_req = urllib.request.Request(
+                        f"{base}/api/v3/ticker/price?symbol=BTCUSDT",
+                        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+                    )
+                    with urllib.request.urlopen(price_req, timeout=5) as p_resp:
+                        btc_price = float(json.loads(p_resp.read().decode("utf-8")).get("price", 0.0))
+                        break
                 except Exception:
-                    pass
+                    continue
 
-                btc_val = btc_bal * btc_price
-                total_val = usdt_bal + btc_val
+            btc_val = btc_bal * btc_price
+            total_val = usdt_bal + btc_val
 
-                return {
-                    "status": "CONNECTED",
-                    "can_trade": data.get("canTrade", False),
-                    "usdt_balance": round(usdt_bal, 2),
-                    "btc_balance": round(btc_bal, 8),
-                    "btc_price": round(btc_price, 2),
-                    "btc_value_usd": round(btc_val, 2),
-                    "total_account_usd": round(total_val, 2),
-                    "p2p_initial_vnd": "500,000 VNĐ",
-                    "account_type": data.get("accountType")
-                }
+            return {
+                "status": "CONNECTED",
+                "can_trade": data.get("canTrade", False),
+                "usdt_balance": round(usdt_bal, 2),
+                "btc_balance": round(btc_bal, 8),
+                "btc_price": round(btc_price, 2),
+                "btc_value_usd": round(btc_val, 2),
+                "total_account_usd": round(total_val, 2),
+                "p2p_initial_vnd": "500,000 VNĐ",
+                "account_type": data.get("accountType")
+            }
         except Exception as e:
             return {"status": "ERROR", "message": str(e)}
 
@@ -94,24 +138,15 @@ class RealExchangeEngine:
             "type": "MARKET",
             "quoteOrderQty": f"{quote_amount_usd:.2f}"
         }
-        signed_params = self._sign_query(params)
-        url = f"{self.base_url}/api/v3/order"
-        req = urllib.request.Request(
-            url,
-            data=signed_params.encode("utf-8"),
-            headers={"X-MBX-APIKEY": self.api_key, "Content-Type": "application/x-www-form-urlencoded"},
-            method="POST"
-        )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                res = json.loads(resp.read().decode("utf-8"))
-                return {
-                    "status": "FILLED",
-                    "order_id": res.get("orderId"),
-                    "symbol": symbol,
-                    "cummulative_quote_qty": float(res.get("cummulativeQuoteQty", 0.0)),
-                    "executed_qty": float(res.get("executedQty", 0.0))
-                }
+            res = self._execute_api("/api/v3/order", params=params, method="POST")
+            return {
+                "status": "FILLED",
+                "order_id": res.get("orderId"),
+                "symbol": symbol,
+                "cummulative_quote_qty": float(res.get("cummulativeQuoteQty", 0.0)),
+                "executed_qty": float(res.get("executedQty", 0.0))
+            }
         except Exception as e:
             return {"status": "FAILED", "error": str(e)}
 
@@ -138,22 +173,13 @@ class RealExchangeEngine:
             "type": "MARKET",
             "quantity": qty_str
         }
-        signed_params = self._sign_query(params)
-        url = f"{self.base_url}/api/v3/order"
-        req = urllib.request.Request(
-            url,
-            data=signed_params.encode("utf-8"),
-            headers={"X-MBX-APIKEY": self.api_key, "Content-Type": "application/x-www-form-urlencoded"},
-            method="POST"
-        )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                res = json.loads(resp.read().decode("utf-8"))
-                return {
-                    "status": "FILLED",
-                    "order_id": res.get("orderId"),
-                    "symbol": symbol,
-                    "cummulative_quote_qty": float(res.get("cummulativeQuoteQty", 0.0))
-                }
+            res = self._execute_api("/api/v3/order", params=params, method="POST")
+            return {
+                "status": "FILLED",
+                "order_id": res.get("orderId"),
+                "symbol": symbol,
+                "cummulative_quote_qty": float(res.get("cummulativeQuoteQty", 0.0))
+            }
         except Exception as e:
             return {"status": "FAILED", "error": str(e)}
