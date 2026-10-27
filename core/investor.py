@@ -468,6 +468,16 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
 
         new_status = "CLOSED_PROFIT" if pnl_amount >= 0 else "CLOSED_LOSS"
 
+        # Nếu là lệnh thật trên sàn Binance -> Bán thật thu hồi USDT về ví
+        if is_real and ("USDT" in sym):
+            try:
+                from core.real_exchange import RealExchangeEngine
+                be = RealExchangeEngine()
+                qty = invested / entry
+                be.place_spot_market_sell(sym, qty)
+            except Exception as e:
+                print("Lỗi bán thật Binance trong close_position:", e)
+
         cursor.execute("""
             UPDATE active_positions
             SET status = ?, close_price = ?, profit_loss = ?, close_reason = ?, updated_at = ?

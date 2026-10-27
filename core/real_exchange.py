@@ -98,31 +98,45 @@ class RealExchangeEngine:
             balances = data.get("balances", [])
             usdt_bal = next((float(b["free"]) for b in balances if b["asset"] == "USDT"), 0.0)
             btc_bal = next((float(b["free"]) for b in balances if b["asset"] == "BTC"), 0.0)
+            bnb_bal = next((float(b["free"]) for b in balances if b["asset"] == "BNB"), 0.0)
+            sol_bal = next((float(b["free"]) for b in balances if b["asset"] == "SOL"), 0.0)
 
-            # Lấy giá BTC/USDT hiện tại để tính tổng giá trị tài sản
-            btc_price = 0.0
+            # Lấy giá sống các coin trong danh mục
+            btc_price = 80500.0
+            bnb_price = 749.0
+            sol_price = 100.8
             for base in self.endpoints:
                 try:
-                    price_req = urllib.request.Request(
-                        f"{base}/api/v3/ticker/price?symbol=BTCUSDT",
+                    p_req = urllib.request.Request(
+                        f"{base}/api/v3/ticker/price",
                         headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
                     )
-                    with urllib.request.urlopen(price_req, timeout=5) as p_resp:
-                        btc_price = float(json.loads(p_resp.read().decode("utf-8")).get("price", 0.0))
+                    with urllib.request.urlopen(p_req, timeout=4) as p_resp:
+                        plist = json.loads(p_resp.read().decode("utf-8"))
+                        pmap = {item["symbol"]: float(item["price"]) for item in plist}
+                        btc_price = pmap.get("BTCUSDT", btc_price)
+                        bnb_price = pmap.get("BNBUSDT", bnb_price)
+                        sol_price = pmap.get("SOLUSDT", sol_price)
                         break
                 except Exception:
                     continue
 
             btc_val = btc_bal * btc_price
-            total_val = usdt_bal + btc_val
+            bnb_val = bnb_bal * bnb_price
+            sol_val = sol_bal * sol_price
+            total_val = usdt_bal + btc_val + bnb_val + sol_val
 
             return {
                 "status": "CONNECTED",
                 "can_trade": data.get("canTrade", False),
                 "usdt_balance": round(usdt_bal, 2),
                 "btc_balance": round(btc_bal, 8),
+                "bnb_balance": round(bnb_bal, 4),
+                "sol_balance": round(sol_bal, 4),
                 "btc_price": round(btc_price, 2),
+                "bnb_price": round(bnb_price, 2),
                 "btc_value_usd": round(btc_val, 2),
+                "bnb_value_usd": round(bnb_val, 2),
                 "total_account_usd": round(total_val, 2),
                 "p2p_initial_vnd": "500,000 VNĐ",
                 "account_type": data.get("accountType")
