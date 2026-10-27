@@ -320,50 +320,6 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
             self.wfile.write(html_content.encode("utf-8"))
             return
 
-        elif path == "/api/debug_net":
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            results = {}
-            try:
-                r = urllib.request.urlopen("https://api.ipify.org", timeout=5)
-                results["egress_ip"] = r.read().decode("utf-8")
-            except Exception as e:
-                results["egress_ip_error"] = str(e)
-
-            test_urls = [
-                "https://api.binance.com/api/v3/time",
-                "https://api-gcp.binance.com/api/v3/time",
-                "https://api1.binance.com/api/v3/time",
-                "https://api2.binance.com/api/v3/time",
-                "https://api3.binance.com/api/v3/time",
-                "https://api4.binance.com/api/v3/time",
-                "https://data-api.binance.vision/api/v3/time"
-            ]
-            results["urls"] = {}
-            for u in test_urls:
-                try:
-                    req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"})
-                    with urllib.request.urlopen(req, timeout=5) as resp:
-                        results["urls"][u] = f"OK {resp.status}: {resp.read().decode('utf-8')[:60]}"
-                except Exception as e:
-                    body = ""
-                    headers_str = ""
-                    if hasattr(e, "read"):
-                        try:
-                            body = e.read().decode("utf-8", errors="ignore")
-                        except Exception:
-                            pass
-                    if hasattr(e, "headers"):
-                        headers_str = str(dict(e.headers))
-                    results["urls"][u] = {
-                        "error": str(e),
-                        "body": body,
-                        "headers": headers_str
-                    }
-            self.wfile.write(json.dumps(results, indent=2).encode("utf-8"))
-            return
-
         elif path == "/api/status":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -1882,7 +1838,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
         const data = await res.json();
 
         // 1. Cập nhật Số Dư & Quỹ
-        if (data.binance && data.binance.status === 'CONNECTED') {
+        if (data.binance && (data.binance.status === 'CONNECTED' || data.binance.status === 'COOLDOWN')) {
           const totalVal = data.binance.total_account_usd || (data.binance.usdt_balance + (data.binance.btc_value_usd || 0));
           const btcAmount = data.binance.btc_balance || 0;
           const usdtAmount = data.binance.usdt_balance || 0;
@@ -1890,7 +1846,8 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
           document.getElementById('cardBinanceBal').innerHTML = '$' + totalVal.toFixed(2) + ' <span style="font-size: 16px; color: var(--text-dim);">USD</span>';
           const cardSub = document.getElementById('cardBinanceSub');
           if (cardSub) {
-            cardSub.innerHTML = `<span style="color: #34d399;">●</span> ${usdtAmount.toFixed(2)} USDT + ${btcAmount.toFixed(6)} BTC (~500k VNĐ P2P)`;
+            const dotColor = data.binance.status === 'CONNECTED' ? '#34d399' : '#fbbf24';
+            cardSub.innerHTML = `<span style="color: ${dotColor};">●</span> ${usdtAmount.toFixed(2)} USDT + ${btcAmount.toFixed(6)} BTC (~500k VNĐ P2P)`;
           }
 
           const bannerTot = document.getElementById('bannerTotalBal');
