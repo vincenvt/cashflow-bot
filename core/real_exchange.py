@@ -235,16 +235,25 @@ class RealExchangeEngine:
         rounded_down = math.floor(qty * factor) / factor
         return f"{rounded_down:.{prec}f}"
 
-    def place_spot_market_sell(self, symbol: str, quantity: float) -> Dict[str, Any]:
-        """Đặt lệnh BÁN thật để chốt lời hoặc cắt lỗ thu tiền về."""
-        qty_str = self._format_quantity(symbol, quantity)
-        params = {
-            "symbol": symbol,
-            "side": "SELL",
-            "type": "MARKET",
-            "quantity": qty_str
-        }
+    def place_spot_market_sell(self, symbol: str, quantity: float = 0.0) -> Dict[str, Any]:
+        """Đặt lệnh BÁN thật để chốt lời hoặc cắt lỗ thu tiền về, tự động đối chiếu số dư khả dụng thực tế."""
         try:
+            base_asset = symbol.replace("USDT", "")
+            acc_data = self._execute_api("/api/v3/account", params={})
+            free_qty = 0.0
+            for b in acc_data.get("balances", []):
+                if b["asset"] == base_asset:
+                    free_qty = float(b["free"])
+                    break
+            
+            target_qty = min(quantity, free_qty) if quantity > 0 else free_qty
+            qty_str = self._format_quantity(symbol, target_qty)
+            params = {
+                "symbol": symbol,
+                "side": "SELL",
+                "type": "MARKET",
+                "quantity": qty_str
+            }
             res = self._execute_api("/api/v3/order", params=params, method="POST")
             return {
                 "status": "FILLED",

@@ -484,16 +484,10 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
             WHERE id = ?
         """, (new_status, cur_price, pnl_amount, reason, now, position_id))
 
-        if pnl_amount > 0:
-            self.treasury.record_revenue(
-                experiment_id=position_id,
-                amount=pnl_amount,
-                source_desc=f"Chốt lời vị thế {sym} (+{pnl_percent:.1f}%)"
-            )
-            if not is_real:
+        if not is_real:
+            if pnl_amount > 0:
                 cursor.execute("UPDATE treasury SET cash_balance = cash_balance + ?, updated_at = ? WHERE id = 1", (invested, now))
-        else:
-            if not is_real:
+            else:
                 cursor.execute("UPDATE treasury SET cash_balance = cash_balance + ?, updated_at = ? WHERE id = 1", (max(0.0, total_recovery), now))
 
         cursor.execute("""
@@ -503,6 +497,16 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
 
         conn.commit()
         conn.close()
+
+        if pnl_amount > 0:
+            try:
+                self.treasury.record_revenue(
+                    experiment_id=position_id,
+                    amount=pnl_amount,
+                    source_desc=f"Chốt lời vị thế {sym} (+{pnl_percent:.1f}%)"
+                )
+            except Exception as e:
+                print("record_revenue warning:", e)
 
         return {
             "status": "CLOSED",
