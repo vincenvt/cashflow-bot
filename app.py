@@ -319,6 +319,37 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
             self.wfile.write(html_content.encode("utf-8"))
             return
 
+        elif path == "/api/debug_net":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            results = {}
+            try:
+                r = urllib.request.urlopen("https://api.ipify.org", timeout=5)
+                results["egress_ip"] = r.read().decode("utf-8")
+            except Exception as e:
+                results["egress_ip_error"] = str(e)
+
+            test_urls = [
+                "https://api.binance.com/api/v3/time",
+                "https://api-gcp.binance.com/api/v3/time",
+                "https://api1.binance.com/api/v3/time",
+                "https://api2.binance.com/api/v3/time",
+                "https://api3.binance.com/api/v3/time",
+                "https://api4.binance.com/api/v3/time",
+                "https://data-api.binance.vision/api/v3/time"
+            ]
+            results["urls"] = {}
+            for u in test_urls:
+                try:
+                    req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        results["urls"][u] = f"OK {resp.status}: {resp.read().decode('utf-8')[:60]}"
+                except Exception as e:
+                    results["urls"][u] = f"FAIL: {e}"
+            self.wfile.write(json.dumps(results, indent=2).encode("utf-8"))
+            return
+
         elif path == "/api/status":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
