@@ -15,8 +15,8 @@ from typing import Dict, Any, Optional
 
 class RealExchangeEngine:
     def __init__(self, api_key: Optional[str] = None, api_secret: Optional[str] = None):
-        self.api_key = api_key
-        self.api_secret = api_secret
+        self.api_key = api_key or os.getenv("BINANCE_API_KEY")
+        self.api_secret = api_secret or os.getenv("BINANCE_API_SECRET")
 
         if not self.api_key or not self.api_secret:
             # Tự động đọc từ file .env
