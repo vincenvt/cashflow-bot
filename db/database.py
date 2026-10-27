@@ -105,6 +105,26 @@ def init_db(initial_capital: float = TreasuryConfig.INITIAL_CAPITAL):
     );
     """)
 
+    # Bảng Vị Thế Đầu Tư & Quant Scalp (Chứng Khoán VN, Mỹ & Crypto)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS active_positions (
+        id TEXT PRIMARY KEY,
+        symbol TEXT NOT NULL,
+        asset_type TEXT DEFAULT 'STOCK',
+        entry_price REAL NOT NULL,
+        invested_amount REAL NOT NULL,
+        stop_loss REAL NOT NULL,
+        take_profit REAL NOT NULL,
+        is_real INTEGER DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        close_price REAL DEFAULT 0.0,
+        profit_loss REAL DEFAULT 0.0,
+        close_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    """)
+
     # Khởi tạo ngân khố nếu chưa có
     cursor.execute("SELECT id FROM treasury WHERE id = 1")
     row = cursor.fetchone()
