@@ -1258,6 +1258,9 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
       cursor: pointer;
       transition: all 0.15s ease;
       user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     .pin-btn:hover, .pin-btn:active {
       background: rgba(56, 189, 248, 0.25);
@@ -1449,23 +1452,38 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
 </head>
 <body id="top">
   <!-- MÀN HÌNH KHÓA BẢO MẬT MÃ PIN (PIN LOCK OVERLAY) -->
-  <div id="securityPinOverlay" style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at center, #0b1329 0%, #030712 100%); z-index: 99999999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
-    <div id="pinBoxContent" style="background: rgba(15, 23, 42, 0.95); border: 2px solid rgba(56, 189, 248, 0.45); border-radius: 24px; padding: 32px 28px; max-width: 400px; width: 100%; box-shadow: 0 0 50px rgba(56, 189, 248, 0.2), 0 20px 60px rgba(0,0,0,0.9); text-align: center; position: relative;">
+  <div id="securityPinOverlay" style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at center, #0b1329 0%, #030712 100%); z-index: 99999999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch;">
+    <div id="pinBoxContent" style="background: rgba(15, 23, 42, 0.96); border: 2px solid rgba(56, 189, 248, 0.45); border-radius: 24px; padding: 28px 24px; max-width: 380px; width: 100%; box-shadow: 0 0 50px rgba(56, 189, 248, 0.2), 0 20px 60px rgba(0,0,0,0.9); text-align: center; position: relative;">
       
       <!-- ICON KHÓA PHÁT SÁNG -->
-      <div style="width: 68px; height: 68px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; box-shadow: 0 0 25px rgba(56, 189, 248, 0.4);">
-        <span style="font-size: 32px;" id="lockIconAnim">🔐</span>
+      <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; box-shadow: 0 0 25px rgba(56, 189, 248, 0.4);">
+        <span style="font-size: 30px;" id="lockIconAnim">🔐</span>
       </div>
 
-      <div style="font-size: 20px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px; margin-bottom: 6px;">
+      <div style="font-size: 19px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px; margin-bottom: 4px;">
         TRẠM ĐIỀU HÀNH BẢO MẬT VIP
       </div>
-      <div style="font-size: 12.5px; color: var(--text-dim); margin-bottom: 22px;">
-        Hệ thống được khóa an toàn. Nhập <b style="color: #38bdf8;">Mã PIN 4 số của Sếp</b> để truy cập:
+      <div style="font-size: 12px; color: var(--text-dim); margin-bottom: 16px;">
+        Nhập 4 số PIN bảo mật của Sếp để mở trạm:
       </div>
 
-      <!-- HIỂN THỊ 4 Ô CHẤM PIN -->
-      <div style="display: flex; justify-content: center; gap: 16px; margin-bottom: 20px;" id="pinDotsContainer">
+      <!-- Ô NHẬP NATIVE DÀNH CHO BÀN PHÍM ĐIỆN THOẠI (NATIVE KEYPAD) -->
+      <div style="margin-bottom: 14px;">
+        <input 
+          type="password" 
+          id="nativePinInput" 
+          inputmode="numeric" 
+          pattern="[0-9]*" 
+          maxlength="4" 
+          placeholder="Nhập 4 số PIN..." 
+          autocomplete="off"
+          oninput="handleNativePinInput(this.value)"
+          style="width: 100%; text-align: center; font-size: 22px; letter-spacing: 10px; font-weight: 800; background: rgba(0, 0, 0, 0.5); border: 2px solid rgba(56, 189, 248, 0.5); border-radius: 12px; color: #38bdf8; padding: 10px 14px; outline: none; transition: all 0.2s ease; -webkit-text-security: disc;"
+        >
+      </div>
+
+      <!-- HIỂN THỊ 4 Ô CHẤM PIN TRỰC QUAN -->
+      <div style="display: flex; justify-content: center; gap: 14px; margin-bottom: 18px; cursor: pointer;" id="pinDotsContainer" onclick="focusNativePinInput()">
         <div class="pin-dot" id="pindot-0"></div>
         <div class="pin-dot" id="pindot-1"></div>
         <div class="pin-dot" id="pindot-2"></div>
@@ -1473,24 +1491,24 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
       </div>
 
       <!-- BÀN PHÍM SỐ CẢM ỨNG (KEYPAD 0-9) -->
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 270px; margin: 0 auto 16px;">
-        <button class="pin-btn" onclick="pressPinDigit('1')">1</button>
-        <button class="pin-btn" onclick="pressPinDigit('2')">2</button>
-        <button class="pin-btn" onclick="pressPinDigit('3')">3</button>
-        <button class="pin-btn" onclick="pressPinDigit('4')">4</button>
-        <button class="pin-btn" onclick="pressPinDigit('5')">5</button>
-        <button class="pin-btn" onclick="pressPinDigit('6')">6</button>
-        <button class="pin-btn" onclick="pressPinDigit('7')">7</button>
-        <button class="pin-btn" onclick="pressPinDigit('8')">8</button>
-        <button class="pin-btn" onclick="pressPinDigit('9')">9</button>
-        <button class="pin-btn pin-func" onclick="clearPinInput()">C</button>
-        <button class="pin-btn" onclick="pressPinDigit('0')">0</button>
-        <button class="pin-btn pin-func" onclick="backspacePinInput()">⌫</button>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 270px; margin: 0 auto 14px;">
+        <button type="button" class="pin-btn" onclick="pressPinDigit('1')">1</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('2')">2</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('3')">3</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('4')">4</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('5')">5</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('6')">6</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('7')">7</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('8')">8</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('9')">9</button>
+        <button type="button" class="pin-btn pin-func" onclick="clearPinInput()">C</button>
+        <button type="button" class="pin-btn" onclick="pressPinDigit('0')">0</button>
+        <button type="button" class="pin-btn pin-func" onclick="backspacePinInput()">⌫</button>
       </div>
 
-      <div id="pinErrorMsg" style="font-size: 12px; color: #f43f5e; font-weight: 700; height: 18px; margin-bottom: 12px;"></div>
+      <div id="pinErrorMsg" style="font-size: 12px; color: #f43f5e; font-weight: 700; height: 18px; margin-bottom: 10px;"></div>
 
-      <button class="btn btn-gold" id="btnUnlockPin" onclick="submitPinUnlock()" style="width: 100%; padding: 12px; font-size: 13.5px; font-weight: 800; border-radius: 10px;">
+      <button type="button" class="btn btn-gold" id="btnUnlockPin" onclick="submitPinUnlock()" style="width: 100%; padding: 11px; font-size: 13.5px; font-weight: 800; border-radius: 10px;">
         🔓 XÁC NHẬN MỞ KHÓA
       </button>
     </div>
@@ -3826,6 +3844,11 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
     const CORRECT_PIN = "2190";
     let enteredPin = "";
 
+    function focusNativePinInput() {
+      const input = document.getElementById('nativePinInput');
+      if (input) input.focus();
+    }
+
     function updatePinDots() {
       for (let i = 0; i < 4; i++) {
         const dot = document.getElementById('pindot-' + i);
@@ -3836,20 +3859,36 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
       }
     }
 
+    function handleNativePinInput(val) {
+      enteredPin = String(val).replace(/[^0-9]/g, '').slice(0, 4);
+      const input = document.getElementById('nativePinInput');
+      if (input && input.value !== enteredPin) input.value = enteredPin;
+      updatePinDots();
+      const errEl = document.getElementById('pinErrorMsg');
+      if (errEl) errEl.innerText = '';
+      if (enteredPin.length === 4) {
+        setTimeout(submitPinUnlock, 120);
+      }
+    }
+
     function pressPinDigit(d) {
       if (enteredPin.length < 4) {
         enteredPin += d;
+        const input = document.getElementById('nativePinInput');
+        if (input) input.value = enteredPin;
         updatePinDots();
         const errEl = document.getElementById('pinErrorMsg');
         if (errEl) errEl.innerText = '';
         if (enteredPin.length === 4) {
-          setTimeout(submitPinUnlock, 180);
+          setTimeout(submitPinUnlock, 120);
         }
       }
     }
 
     function clearPinInput() {
       enteredPin = "";
+      const input = document.getElementById('nativePinInput');
+      if (input) input.value = "";
       updatePinDots();
       const errEl = document.getElementById('pinErrorMsg');
       if (errEl) errEl.innerText = '';
@@ -3858,6 +3897,8 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
     function backspacePinInput() {
       if (enteredPin.length > 0) {
         enteredPin = enteredPin.slice(0, -1);
+        const input = document.getElementById('nativePinInput');
+        if (input) input.value = enteredPin;
         updatePinDots();
         const errEl = document.getElementById('pinErrorMsg');
         if (errEl) errEl.innerText = '';
@@ -3879,8 +3920,8 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
           errEl.style.color = '#34d399';
           errEl.innerText = '✔ MÃ PIN ĐÚNG! ĐANG MỞ KHÓA...';
         }
-        localStorage.setItem('quant_vip_pin_auth', '2190');
-        sessionStorage.setItem('quant_vip_pin_auth', '2190');
+        localStorage.setItem('quant_vip_pin_auth', CORRECT_PIN);
+        sessionStorage.setItem('quant_vip_pin_auth', CORRECT_PIN);
 
         setTimeout(() => {
           const overlay = document.getElementById('securityPinOverlay');
@@ -3890,7 +3931,7 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
             setTimeout(() => { overlay.style.display = 'none'; }, 400);
           }
           showToast('🎉 Đã mở khóa Trạm Điều Hành VIP thành công!', '🔓');
-        }, 400);
+        }, 300);
       } else {
         const box = document.getElementById('pinBoxContent');
         const errEl = document.getElementById('pinErrorMsg');
@@ -3916,17 +3957,33 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
       if (overlay) {
         overlay.style.display = 'flex';
         overlay.style.opacity = '1';
+        focusNativePinInput();
       }
       showToast('🔒 Đã khóa màn hình điều hành!', '🛡️');
     }
 
     function checkInitialPinAuth() {
+      // 1. Kiểm tra URL VIP Token 1-chạm (tự mở khóa không cần gõ)
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const vipParam = urlParams.get('vip') || urlParams.get('auth') || urlParams.get('pin');
+        if (vipParam === CORRECT_PIN) {
+          localStorage.setItem('quant_vip_pin_auth', CORRECT_PIN);
+          sessionStorage.setItem('quant_vip_pin_auth', CORRECT_PIN);
+          const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+          window.history.replaceState({ path: cleanUrl }, '', cleanUrl);
+        }
+      } catch (e) {}
+
       const auth = localStorage.getItem('quant_vip_pin_auth') || sessionStorage.getItem('quant_vip_pin_auth');
       const overlay = document.getElementById('securityPinOverlay');
       if (auth === CORRECT_PIN) {
         if (overlay) overlay.style.display = 'none';
       } else {
-        if (overlay) overlay.style.display = 'flex';
+        if (overlay) {
+          overlay.style.display = 'flex';
+          setTimeout(focusNativePinInput, 300);
+        }
       }
     }
 
