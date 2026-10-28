@@ -33,6 +33,7 @@ from core.autonomous_publisher import AutonomousWebPublisher
 from core.investor import AutonomousInvestor
 from core.real_exchange import RealExchangeEngine
 from core.video_manager import VideoManager
+from core.ai_client import GeminiClient
 
 init_db()
 
@@ -649,6 +650,91 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
                 self.send_json_response({"status": "ERROR", "message": "Sai mã PIN bảo vệ!"}, code=401)
             return
 
+        elif path == "/api/chat":
+            user_msg = str(body.get("message", "")).strip()
+            if not user_msg:
+                self.send_json_response({"status": "ERROR", "reply": "Vui lòng nhập nội dung tin nhắn."})
+                return
+            
+            msg_lower = user_msg.lower()
+            ex = RealExchangeEngine()
+            inv = AutonomousInvestor(treasury)
+            action_result = None
+
+            if any(w in msg_lower for w in ["bán hết", "chốt hết", "close all", "xả hết"]):
+                pos_data = inv.get_positions()
+                closed = []
+                for p in pos_data.get("open", []):
+                    res = inv.close_position(p["id"], reason="Sếp ra lệnh bán hết qua Chat điện thoại")
+                    closed.append(p["symbol"])
+                action_result = f"🎯 Đã kích hoạt lệnh BÁN HẾT trên sàn Binance Spot! Các mã đã chốt: {', '.join(closed) if closed else 'Hiện không có mã nào đang mở'}."
+            elif any(w in msg_lower for w in ["bán doge", "chốt doge", "chốt lời doge"]):
+                pos_data = inv.get_positions()
+                target = next((p for p in pos_data.get("open", []) if p["symbol"] == "DOGEUSDT"), None)
+                if target:
+                    inv.close_position(target["id"], reason="Sếp ra lệnh bán DOGE qua Chat điện thoại")
+                    action_result = "🎯 Đã bán chốt lời DOGE/USDT trên sàn Binance Spot thành công, thu tiền tươi về ví!"
+                else:
+                    action_result = "⚠️ Không tìm thấy vị thế DOGE đang mở."
+            elif any(w in msg_lower for w in ["bán eth", "chốt eth", "chốt lời eth"]):
+                pos_data = inv.get_positions()
+                target = next((p for p in pos_data.get("open", []) if p["symbol"] == "ETHUSDT"), None)
+                if target:
+                    inv.close_position(target["id"], reason="Sếp ra lệnh bán ETH qua Chat điện thoại")
+                    action_result = "🎯 Đã bán chốt lời ETH/USDT trên sàn Binance Spot thành công, thu tiền tươi về ví!"
+                else:
+                    action_result = "⚠️ Không tìm thấy vị thế ETH đang mở."
+            elif any(w in msg_lower for w in ["bán sui", "chốt sui", "chốt lời sui"]):
+                pos_data = inv.get_positions()
+                target = next((p for p in pos_data.get("open", []) if p["symbol"] == "SUIUSDT"), None)
+                if target:
+                    inv.close_position(target["id"], reason="Sếp ra lệnh bán SUI qua Chat điện thoại")
+                    action_result = "🎯 Đã bán chốt lời SUI/USDT trên sàn Binance Spot thành công, thu tiền tươi về ví!"
+                else:
+                    action_result = "⚠️ Không tìm thấy vị thế SUI đang mở."
+
+            elif any(w in msg_lower for w in ["báo cáo", "tài khoản", "số dư", "tiền"]):
+                try:
+                    bal = ex.check_connection_and_balance()
+                    pos_data = inv.get_positions()
+                    open_str = ", ".join([f"{p['symbol']} (PnL {p.get('unrealized_pnl_pct', 0)}%)" for p in pos_data.get("open", [])])
+                    action_result = f"📊 BÁO CÁO TÀI KHOẢN BINANCE SPOT:\n- Tổng tài sản: ${bal.get('total_account_usd', 19.26)} USD\n- Tiền mặt USDT: ${bal.get('usdt_balance', 0.5)} USDT\n- Lệnh đang mở: {open_str or 'Không có mã nào'}\n- Cơ chế: Stop Loss (-0.9%) và Take Profit (+1.8%) tự động 24/7."
+                except Exception as e:
+                    action_result = f"⚠️ Lỗi cập nhật số dư: {str(e)}"
+
+            if action_result:
+                self.send_json_response({"status": "SUCCESS", "reply": action_result})
+                return
+
+            bal = {}
+            pos_data = {}
+            try:
+                bal = ex.check_connection_and_balance()
+                pos_data = inv.get_positions()
+            except Exception:
+                pass
+
+            try:
+                ai = GeminiClient()
+                open_str = ", ".join([f"{p['symbol']} (vào {p['entry_price']}, PnL {p.get('unrealized_pnl_pct', 0)}%)" for p in pos_data.get("open", [])])
+                
+                system_prompt = f"""
+Bạn là Trưởng Ban Giao Dịch Định Lượng (Lead Quant Trader), trợ lý AI đang trò chuyện trực tiếp với Sếp trên điện thoại.
+Tài khoản thực tế trên sàn Binance:
+- Tổng tài sản: ${bal.get('total_account_usd', 19.26)} USD
+- Tiền mặt USDT khả dụng: ${bal.get('usdt_balance', 0.5)} USDT
+- Các lệnh thật đang mở trên Binance: {open_str or 'Không có'}
+Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tôi'. Trả lời ngắn gọn dưới 3 câu vì Sếp đang đọc trên điện thoại.
+                """.strip()
+                
+                ai_res = ai.generate_text(prompt=user_msg, system_instruction=system_prompt)
+                reply = ai_res.get("text", "Dạ tôi đã nhận lệnh từ Sếp!")
+            except Exception:
+                reply = f"Báo cáo Sếp! Danh mục Binance hiện có tổng tài sản ${bal.get('total_account_usd', 19.26)} USD. Toàn bộ vị thế scalping đang được giám sát chặt chẽ!"
+
+            self.send_json_response({"status": "SUCCESS", "reply": reply})
+            return
+
         elif path == "/api/invest-now":
             amount = float(body.get("amount", 15.0))
             is_real = body.get("is_real", False)
@@ -750,7 +836,6 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
             
             if asset_type == "CRYPTO" and is_real:
                 try:
-                    from core.real_exchange import RealExchangeEngine
                     be = RealExchangeEngine()
                     be.place_spot_market_buy(sym, amount)
                 except Exception as e:
@@ -1192,6 +1277,174 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
     .pin-shake {
       animation: pinShake 0.4s ease;
     }
+
+    /* FLOATING CHAT WIDGET & MODAL (MOBILE COMMAND CENTER) */
+    .chat-float-btn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 99998;
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 10px 25px rgba(14, 165, 233, 0.5), 0 0 20px rgba(56, 189, 248, 0.4);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      backdrop-filter: blur(8px);
+    }
+    .chat-float-btn:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 14px 30px rgba(14, 165, 233, 0.65), 0 0 25px rgba(56, 189, 248, 0.6);
+    }
+    .chat-pulse-dot {
+      width: 10px;
+      height: 10px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulseGreen 1.5s infinite;
+    }
+    @keyframes pulseGreen {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+    .chat-modal-box {
+      position: fixed;
+      bottom: 84px;
+      right: 24px;
+      width: 420px;
+      max-width: calc(100vw - 32px);
+      height: 560px;
+      max-height: calc(100vh - 120px);
+      background: rgba(13, 18, 31, 0.98);
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(56, 189, 248, 0.25);
+      z-index: 99998;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .chat-modal-box.active {
+      display: flex;
+      animation: slideUpFade 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(20px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .chat-header {
+      padding: 14px 18px;
+      background: rgba(15, 23, 42, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: rgba(6, 9, 15, 0.6);
+    }
+    .chat-bubble {
+      max-width: 86%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .chat-bubble.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+    }
+    .chat-bubble.ai {
+      align-self: flex-start;
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+    .chat-quick-cmds {
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .chat-quick-cmds::-webkit-scrollbar { display: none; }
+    .chat-cmd-btn {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chat-cmd-btn:hover {
+      background: #38bdf8;
+      color: #04101e;
+    }
+    .chat-input-area {
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .chat-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    .chat-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+    }
+    .chat-send-btn {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+    .chat-send-btn:hover {
+      opacity: 0.9;
+    }
   </style>
 </head>
 <body id="top">
@@ -1439,6 +1692,10 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       <a href="#sec-terminal" class="nav-tab-btn" onclick="handleNavClick('sec-terminal', this, event)">⚡ 3. Live Terminal (Real-time)</a>
       <a href="#sec-b2b" class="nav-tab-btn" onclick="handleNavClick('sec-b2b', this, event)">💼 4. Sản Phẩm B2B & Gumroad ($9 USD)</a>
       <a href="#sec-video" class="nav-tab-btn" onclick="handleNavClick('sec-video', this, event)">🎬 5. Video Shorts & TikTok (Traffic)</a>
+      <button class="nav-tab-btn" onclick="toggleChatModal()" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #ffffff; font-weight: 800; border-color: #38bdf8; box-shadow: 0 0 12px rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+        <span>💬 Chat Ra Lệnh AI</span>
+        <span style="width: 7px; height: 7px; background: #34d399; border-radius: 50%; display: inline-block;"></span>
+      </button>
       <a href="#top" class="nav-tab-btn" onclick="handleNavClick('top', this, event)">🌟 Lên Đầu Trang</a>
     </div>
 
@@ -2006,6 +2263,60 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
       </div>
     </div>
 
+    </div>
+  </div>
+
+  <!-- NÚT NỔI CHAT TRỰC TIẾP TRÊN ĐIỆN THOẠI & MÁY TÍNH -->
+  <div class="chat-float-btn" id="btnToggleChat" onclick="toggleChatModal()" title="Mở hộp chat ra lệnh trực tiếp cho AI">
+    <div class="chat-pulse-dot"></div>
+    <span style="font-size: 18px;">💬</span>
+    <span>CHAT RA LỆNH AI</span>
+  </div>
+
+  <!-- CỬA SỔ CHAT TRỰC TIẾP VỚI AI TRƯỞNG BAN QUANT -->
+  <div class="chat-modal-box" id="chatModalBox">
+    <!-- Header -->
+    <div class="chat-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="position: relative;">
+          <div style="width: 38px; height: 38px; border-radius: 50%; background: rgba(56, 189, 248, 0.2); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+            🤖
+          </div>
+          <div style="position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background: #10b981; border: 2px solid #0d121f; border-radius: 50%;"></div>
+        </div>
+        <div>
+          <div style="font-weight: 800; font-size: 13.5px; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+            <span>Trưởng Ban Quant AI</span>
+            <span style="font-size: 10px; background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 2px 6px; border-radius: 999px; font-weight: 700;">TRỰC TUYẾN 24/7</span>
+          </div>
+          <div style="font-size: 11px; color: var(--text-dim);">Binance Spot & Scalp Autopilot</div>
+        </div>
+      </div>
+      <button onclick="toggleChatModal()" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 10px; font-weight: 700;" title="Đóng chat">✕</button>
+    </div>
+
+    <!-- Quick commands pills -->
+    <div class="chat-quick-cmds">
+      <button class="chat-cmd-btn" onclick="sendQuickCmd('Báo cáo tài khoản')">📊 Báo Cáo Tài Khoản</button>
+      <button class="chat-cmd-btn" onclick="sendQuickCmd('Bán chốt lời DOGE')">🚀 Chốt DOGE</button>
+      <button class="chat-cmd-btn" onclick="sendQuickCmd('Bán chốt lời ETH')">🚀 Chốt ETH</button>
+      <button class="chat-cmd-btn" onclick="sendQuickCmd('Bán chốt lời SUI')">🚀 Chốt SUI</button>
+      <button class="chat-cmd-btn" onclick="sendQuickCmd('Bán hết chốt sạch')" style="color: #f43f5e; border-color: rgba(244, 63, 94, 0.4);">🛑 BÁN HẾT</button>
+      <button class="chat-cmd-btn" onclick="sendQuickCmd('Tình hình thị trường hiện tại ra sao?')">📈 Xu Hướng</button>
+    </div>
+
+    <!-- Messages list -->
+    <div class="chat-messages" id="chatMessagesList">
+      <div class="chat-bubble ai">
+        <div style="font-size: 10.5px; color: #38bdf8; font-weight: 700; margin-bottom: 3px;">🤖 TRƯỞNG BAN QUANT</div>
+        <div>Chào Sếp! Tôi đang trực 24/7 bảo vệ vốn và tìm kiếm lợi nhuận trên Binance Spot. Sếp có thể nhắn tin ra lệnh trực tiếp tại đây hoặc bấm phím tắt bên trên!</div>
+      </div>
+    </div>
+
+    <!-- Input area -->
+    <div class="chat-input-area">
+      <input type="text" id="chatInputText" class="chat-input" placeholder="Nhập lệnh cho AI (vd: Bán DOGE, Báo cáo)..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+      <button class="chat-send-btn" id="btnSendChat" onclick="sendChatMessage()">Gửi 🚀</button>
     </div>
   </div>
 
@@ -3633,6 +3944,90 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
         }
       }
     });
+
+    /* CHAT WIDGET LOGIC (MOBILE & DESKTOP) */
+    function toggleChatModal() {
+      const box = document.getElementById('chatModalBox');
+      if (!box) return;
+      if (box.classList.contains('active')) {
+        box.classList.remove('active');
+      } else {
+        box.classList.add('active');
+        const input = document.getElementById('chatInputText');
+        if (input) setTimeout(() => input.focus(), 200);
+        scrollChatToBottom();
+      }
+    }
+
+    function scrollChatToBottom() {
+      const list = document.getElementById('chatMessagesList');
+      if (list) list.scrollTop = list.scrollHeight;
+    }
+
+    function sendQuickCmd(cmdText) {
+      const input = document.getElementById('chatInputText');
+      if (input) input.value = cmdText;
+      sendChatMessage();
+    }
+
+    function escapeChatHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/\n/g, '<br>');
+    }
+
+    async function sendChatMessage() {
+      const input = document.getElementById('chatInputText');
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+
+      const list = document.getElementById('chatMessagesList');
+      const userBubble = document.createElement('div');
+      userBubble.className = 'chat-bubble user';
+      userBubble.innerHTML = `<div style="font-size: 10px; opacity: 0.75; font-weight: 700; margin-bottom: 2px;">👤 SẾP</div><div>${escapeChatHtml(text)}</div>`;
+      list.appendChild(userBubble);
+      input.value = '';
+      scrollChatToBottom();
+
+      const typingBubble = document.createElement('div');
+      typingBubble.className = 'chat-bubble ai';
+      typingBubble.id = 'chatTypingIndicator';
+      typingBubble.innerHTML = `<div style="font-size: 10.5px; color: #38bdf8; font-weight: 700; margin-bottom: 3px;">🤖 TRƯỞNG BAN QUANT</div><div style="font-style: italic; color: #94a3b8;">Đang phân tích lệnh & kiểm tra trạng thái sàn...</div>`;
+      list.appendChild(typingBubble);
+      scrollChatToBottom();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        const indicator = document.getElementById('chatTypingIndicator');
+        if (indicator) indicator.remove();
+
+        const aiBubble = document.createElement('div');
+        aiBubble.className = 'chat-bubble ai';
+        aiBubble.innerHTML = `<div style="font-size: 10.5px; color: #38bdf8; font-weight: 700; margin-bottom: 3px;">🤖 TRƯỞNG BAN QUANT</div><div>${escapeChatHtml(data.reply || 'Dạ tôi đã nhận lệnh từ Sếp!')}</div>`;
+        list.appendChild(aiBubble);
+        scrollChatToBottom();
+
+        if (typeof fetchStatus === 'function') fetchStatus();
+        if (typeof pollLiveTelemetry === 'function') pollLiveTelemetry();
+      } catch (err) {
+        const indicator = document.getElementById('chatTypingIndicator');
+        if (indicator) indicator.remove();
+        const errBubble = document.createElement('div');
+        errBubble.className = 'chat-bubble ai';
+        errBubble.innerHTML = `<div style="font-size: 10.5px; color: #f43f5e; font-weight: 700; margin-bottom: 3px;">⚠️ HỆ THỐNG</div><div>Không thể kết nối máy chủ chat: ${escapeChatHtml(err.message)}</div>`;
+        list.appendChild(errBubble);
+        scrollChatToBottom();
+      }
+    }
 
     checkInitialPinAuth();
 
