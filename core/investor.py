@@ -589,14 +589,45 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
                         "symbol": "SOLUSDT",
                         "entry_price": entry,
                         "invested_amount": 9.49306,
-                        "stop_loss": 100.08,
-                        "take_profit": 102.40,
+                        "stop_loss": 101.10,
+                        "take_profit": 103.80,
                         "status": "OPEN",
                         "is_real": 1,
                         "asset_type": "CRYPTO",
                         "current_price": cur_p,
                         "unrealized_pnl_pct": round(pnl_calc, 2),
                         "unrealized_pnl_usd": round(9.49306 * (pnl_calc / 100), 2)
+                    })
+
+                eth_bal = float(bal.get("eth_balance", 0.0))
+                if eth_bal >= 0.001:
+                    eth_entry = 2361.95
+                    now_iso = datetime.utcnow().isoformat()
+                    eth_cur_p = float(bal.get("eth_price", 2362.0))
+                    eth_pos_id = "pos_1793159782_ETHUSDT"
+                    c2 = get_connection()
+                    c2.execute("""
+                        INSERT OR REPLACE INTO active_positions (
+                            id, symbol, entry_price, invested_amount, stop_loss, take_profit,
+                            status, created_at, updated_at, is_real, asset_type
+                        ) VALUES (?, 'ETHUSDT', ?, ?, ?, ?, 'OPEN', ?, ?, 1, 'CRYPTO')
+                    """, (eth_pos_id, eth_entry, 6.377265, 2343.05, 2397.38, now_iso, now_iso))
+                    c2.commit()
+                    c2.close()
+                    eth_pnl_calc = ((eth_cur_p - eth_entry) / eth_entry) * 100
+                    open_pos.append({
+                        "id": eth_pos_id,
+                        "symbol": "ETHUSDT",
+                        "entry_price": eth_entry,
+                        "invested_amount": 6.377265,
+                        "stop_loss": 2343.05,
+                        "take_profit": 2397.38,
+                        "status": "OPEN",
+                        "is_real": 1,
+                        "asset_type": "CRYPTO",
+                        "current_price": eth_cur_p,
+                        "unrealized_pnl_pct": round(eth_pnl_calc, 2),
+                        "unrealized_pnl_usd": round(6.377265 * (eth_pnl_calc / 100), 2)
                     })
             except Exception:
                 pass

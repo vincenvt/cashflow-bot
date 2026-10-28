@@ -107,11 +107,13 @@ class RealExchangeEngine:
             btc_bal = next((float(b["free"]) for b in balances if b["asset"] == "BTC"), 0.0)
             bnb_bal = next((float(b["free"]) for b in balances if b["asset"] == "BNB"), 0.0)
             sol_bal = next((float(b["free"]) for b in balances if b["asset"] == "SOL"), 0.0)
+            eth_bal = next((float(b["free"]) for b in balances if b["asset"] == "ETH"), 0.0)
 
             # Lấy giá sống các coin trong danh mục
-            btc_price = 80500.0
-            bnb_price = 749.0
-            sol_price = 100.8
+            btc_price = 81100.0
+            bnb_price = 747.0
+            sol_price = 102.0
+            eth_price = 2360.0
             for base in self.endpoints:
                 try:
                     p_req = urllib.request.Request(
@@ -124,6 +126,7 @@ class RealExchangeEngine:
                         btc_price = pmap.get("BTCUSDT", btc_price)
                         bnb_price = pmap.get("BNBUSDT", bnb_price)
                         sol_price = pmap.get("SOLUSDT", sol_price)
+                        eth_price = pmap.get("ETHUSDT", eth_price)
                         break
                 except Exception:
                     continue
@@ -131,7 +134,8 @@ class RealExchangeEngine:
             btc_val = btc_bal * btc_price
             bnb_val = bnb_bal * bnb_price
             sol_val = sol_bal * sol_price
-            total_val = usdt_bal + btc_val + bnb_val + sol_val
+            eth_val = eth_bal * eth_price
+            total_val = usdt_bal + btc_val + bnb_val + sol_val + eth_val
 
             res = {
                 "status": "CONNECTED",
@@ -140,12 +144,15 @@ class RealExchangeEngine:
                 "btc_balance": round(btc_bal, 8),
                 "bnb_balance": round(bnb_bal, 4),
                 "sol_balance": round(sol_bal, 4),
+                "eth_balance": round(eth_bal, 4),
                 "btc_price": round(btc_price, 2),
                 "bnb_price": round(bnb_price, 2),
                 "sol_price": round(sol_price, 2),
+                "eth_price": round(eth_price, 2),
                 "btc_value_usd": round(btc_val, 2),
                 "bnb_value_usd": round(bnb_val, 2),
                 "sol_value_usd": round(sol_val, 2),
+                "eth_value_usd": round(eth_val, 2),
                 "total_account_usd": round(total_val, 2),
                 "p2p_initial_vnd": "500,000 VNĐ",
                 "account_type": data.get("accountType")
