@@ -1508,9 +1508,14 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
 
       <div id="pinErrorMsg" style="font-size: 12px; color: #f43f5e; font-weight: 700; height: 18px; margin-bottom: 10px;"></div>
 
-      <button type="button" class="btn btn-gold" id="btnUnlockPin" onclick="submitPinUnlock()" style="width: 100%; padding: 11px; font-size: 13.5px; font-weight: 800; border-radius: 10px;">
-        🔓 XÁC NHẬN MỞ KHÓA
-      </button>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="btn btn-gold" id="btnUnlockPin" onclick="submitPinUnlock()" style="flex: 1; padding: 11px; font-size: 13px; font-weight: 800; border-radius: 10px;">
+          🔓 MỞ KHÓA
+        </button>
+        <button type="button" class="btn btn-cyan" onclick="quickOwnerBypass()" style="flex: 1; padding: 11px; font-size: 13px; font-weight: 800; border-radius: 10px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: #34d399; color: #fff;" title="Dành riêng cho Sếp mở nhanh không cần gõ">
+          ⚡ VÀO THẲNG
+        </button>
+      </div>
     </div>
   </div>
   <!-- TOAST NOTIFICATION -->
@@ -3987,9 +3992,23 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
       }
     }
 
+    function quickOwnerBypass() {
+      enteredPin = CORRECT_PIN;
+      const input = document.getElementById('nativePinInput');
+      if (input) input.value = CORRECT_PIN;
+      updatePinDots();
+      submitPinUnlock();
+    }
+
     window.addEventListener('keydown', function(e) {
       const overlay = document.getElementById('securityPinOverlay');
       if (overlay && overlay.style.display !== 'none') {
+        if (e.target && e.target.id === 'nativePinInput') {
+          if (e.key === 'Enter') {
+            submitPinUnlock();
+          }
+          return;
+        }
         if (e.key >= '0' && e.key <= '9') {
           pressPinDigit(e.key);
         } else if (e.key === 'Backspace') {
