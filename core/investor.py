@@ -687,10 +687,15 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
                 live_p = real_ex.get_live_ticker(sym)
                 if live_p and live_p > 0:
                     cur = live_p
+                elif active_trade.get("current_price") and float(active_trade.get("current_price", 0)) > 0:
+                    cur = float(active_trade.get("current_price"))
                 else:
-                    cur = float(active_trade.get("current_price", entry))
+                    cur = entry
             except Exception:
-                cur = float(active_trade.get("current_price", entry))
+                cur = entry
+
+            if not cur or cur <= 0:
+                cur = entry
 
             tp = float(active_trade["take_profit"])
             sl = float(active_trade["stop_loss"])
