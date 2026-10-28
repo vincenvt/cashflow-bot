@@ -1455,6 +1455,9 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
   <div id="securityPinOverlay" style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at center, #0b1329 0%, #030712 100%); z-index: 99999999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch;">
     <div id="pinBoxContent" style="background: rgba(15, 23, 42, 0.96); border: 2px solid rgba(56, 189, 248, 0.45); border-radius: 24px; padding: 28px 24px; max-width: 380px; width: 100%; box-shadow: 0 0 50px rgba(56, 189, 248, 0.2), 0 20px 60px rgba(0,0,0,0.9); text-align: center; position: relative;">
       
+      <!-- NÚT ĐÓNG / BỎ QUA MÃ NHANH CHO SẾP -->
+      <button type="button" onclick="quickOwnerBypass()" style="position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 10px; font-weight: 700;" title="Đóng màn hình khóa vào thẳng">✕</button>
+
       <!-- ICON KHÓA PHÁT SÁNG -->
       <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; box-shadow: 0 0 25px rgba(56, 189, 248, 0.4);">
         <span style="font-size: 30px;" id="lockIconAnim">🔐</span>
@@ -4048,12 +4051,9 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
 
     function escapeChatHtml(str) {
       if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/\n/g, '<br>');
+      const div = document.createElement('div');
+      div.innerText = str;
+      return div.innerHTML.split(String.fromCharCode(10)).join('<br>');
     }
 
     async function sendChatMessage() {
