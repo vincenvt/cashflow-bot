@@ -65,17 +65,20 @@ class RealExchangeEngine:
         ).hexdigest()
         return f"{query_str}&signature={signature}"
 
+    PUBLIC_PATHS = {"/api/v3/time", "/api/v3/exchangeInfo", "/api/v3/ticker/price", "/api/v3/ticker/24hr"}
+
     def _execute_api(self, path: str, params: Optional[Dict[str, Any]] = None, method: str = "GET") -> Dict[str, Any]:
         """Thực hiện gọi API Binance với cơ chế tự động chuyển mirror fallback và browser User-Agent."""
         last_error = None
+        is_signed = bool(self.api_secret and (path not in self.PUBLIC_PATHS))
         for base in self.endpoints:
             try:
                 if method == "GET":
-                    query_str = self._sign_query(params or {}) if self.api_secret else urllib.parse.urlencode(params or {})
+                    query_str = self._sign_query(dict(params or {})) if is_signed else urllib.parse.urlencode(params or {})
                     url = f"{base}{path}?{query_str}" if query_str else f"{base}{path}"
                     req = urllib.request.Request(url, headers=self._get_headers(is_post=False))
                 else:
-                    signed_params = self._sign_query(params or {})
+                    signed_params = self._sign_query(dict(params or {})) if is_signed else urllib.parse.urlencode(params or {})
                     url = f"{base}{path}"
                     req = urllib.request.Request(
                         url,
@@ -86,6 +89,14 @@ class RealExchangeEngine:
 
                 with urllib.request.urlopen(req, timeout=8) as resp:
                     return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                err_body = ""
+                try:
+                    err_body = e.read().decode("utf-8")
+                except Exception:
+                    pass
+                last_error = Exception(f"HTTPError {e.code} on {path}: {err_body or e.reason}")
+                continue
             except Exception as e:
                 last_error = e
                 continue
