@@ -121,6 +121,7 @@ class RealExchangeEngine:
             eth_bal = next((float(b["free"]) for b in balances if b["asset"] == "ETH"), 0.0)
             doge_bal = next((float(b["free"]) for b in balances if b["asset"] == "DOGE"), 0.0)
             sui_bal = next((float(b["free"]) for b in balances if b["asset"] == "SUI"), 0.0)
+            ada_bal = next((float(b["free"]) for b in balances if b["asset"] == "ADA"), 0.0)
 
             # Lấy giá sống các coin trong danh mục
             btc_price = 81100.0
@@ -129,6 +130,7 @@ class RealExchangeEngine:
             eth_price = 2360.0
             doge_price = 0.0798
             sui_price = 0.941
+            ada_price = 0.1930
             for base in self.endpoints:
                 try:
                     p_req = urllib.request.Request(
@@ -144,6 +146,7 @@ class RealExchangeEngine:
                         eth_price = pmap.get("ETHUSDT", eth_price)
                         doge_price = pmap.get("DOGEUSDT", doge_price)
                         sui_price = pmap.get("SUIUSDT", sui_price)
+                        ada_price = pmap.get("ADAUSDT", ada_price)
                         break
                 except Exception:
                     continue
@@ -154,7 +157,8 @@ class RealExchangeEngine:
             eth_val = eth_bal * eth_price
             doge_val = doge_bal * doge_price
             sui_val = sui_bal * sui_price
-            total_val = usdt_bal + btc_val + bnb_val + sol_val + eth_val + doge_val + sui_val
+            ada_val = ada_bal * ada_price
+            total_val = usdt_bal + btc_val + bnb_val + sol_val + eth_val + doge_val + sui_val + ada_val
 
             res = {
                 "status": "CONNECTED",
@@ -166,18 +170,21 @@ class RealExchangeEngine:
                 "eth_balance": round(eth_bal, 4),
                 "doge_balance": round(doge_bal, 1),
                 "sui_balance": round(sui_bal, 1),
+                "ada_balance": round(ada_bal, 1),
                 "btc_price": round(btc_price, 2),
                 "bnb_price": round(bnb_price, 2),
                 "sol_price": round(sol_price, 2),
                 "eth_price": round(eth_price, 2),
                 "doge_price": round(doge_price, 4),
                 "sui_price": round(sui_price, 4),
+                "ada_price": round(ada_price, 4),
                 "btc_value_usd": round(btc_val, 2),
                 "bnb_value_usd": round(bnb_val, 2),
                 "sol_value_usd": round(sol_val, 2),
                 "eth_value_usd": round(eth_val, 2),
                 "doge_value_usd": round(doge_val, 2),
                 "sui_value_usd": round(sui_val, 2),
+                "ada_value_usd": round(ada_val, 2),
                 "total_account_usd": round(total_val, 2),
                 "p2p_initial_vnd": "500,000 VNĐ",
                 "account_type": data.get("accountType")

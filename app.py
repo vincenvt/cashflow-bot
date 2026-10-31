@@ -230,47 +230,69 @@ def background_auto_watcher():
 
     while True:
         try:
-            time.sleep(15)
+            time.sleep(10)
 
+            # 1. Đánh giá chốt lời / cắt lỗ tự động
             reports = investor.evaluate_positions()
             if reports:
                 for r in reports:
-                    sym = r["symbol"]
-                    if r["result"] == "TAKE_PROFIT":
-                        append_log("TREASURY", f"🎉 [AI TỰ ĐỘNG CHỐT LỜI THÀNH CÔNG]: Đã bán {sym} (+{r['pnl_percent']:.1f}%)! Lãi ròng: +${r['profit_usd']:.2f} USD! Đã tự động chia 40% cho Bạn, 35% quỹ máy, 25% vốn.")
+                    sym = r.get("symbol", "")
+                    pnl_pct = r.get("pnl_percent", 0.0)
+                    pnl_amt = r.get("pnl_amount", 0.0)
+                    recovery = r.get("total_recovery", 0.0)
+                    if r.get("result") in ["CLOSED_PROFIT", "TAKE_PROFIT"]:
+                        append_log("TREASURY", f"🎉 [AI TỰ ĐỘNG CHỐT LỜI THÀNH CÔNG]: Đã bán {sym} (+{pnl_pct:.2f}%)! Lãi ròng: +${pnl_amt:.2f} USD! Thu hồi về ví: ${recovery:.2f} USDT.")
                     else:
-                        append_log("WARN", f"🛑 [AI TỰ ĐỘNG CẮT LỖ]: Đã bán {sym} (-{r['pnl_percent']:.1f}%) để bảo vệ 97% vốn an toàn.")
+                        append_log("WARN", f"🛑 [AI TỰ ĐỘNG CẮT LỖ BẢO VỆ VỐN]: Đã bán {sym} ({pnl_pct:.2f}%, ${pnl_amt:.2f} USD) để bảo toàn vốn an toàn.")
 
+            # 2. Kiểm tra số vị thế mở và số dư khả dụng trên Binance
             conn = get_connection()
             cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) as count FROM active_positions WHERE status = 'OPEN'")
-            open_count = cursor.fetchone()["count"]
+            cursor.execute("SELECT symbol FROM active_positions WHERE status = 'OPEN'")
+            open_rows = cursor.fetchall()
+            open_count = len(open_rows)
+            open_symbols = [r["symbol"] for r in open_rows]
             conn.close()
 
-            if open_count == 0 and (time.time() - last_buy_time > 60):
+            # Giới hạn tối đa 3 vị thế mở cùng lúc để phân tán rủi ro
+            if open_count < 3 and (time.time() - last_buy_time > 8):
                 binance_engine = RealExchangeEngine()
                 b_status = binance_engine.check_connection_and_balance()
-                usdt_available = b_status.get("usdt_balance", 0.0)
+                usdt_available = float(b_status.get("usdt_balance", 0.0))
 
-                if usdt_available >= 10.0:
-                    invest_amount = min(15.0, round(usdt_available - 0.5, 2))
-                    append_log("INFO", f"⚡ PHÁT HIỆN SỐ DƯ BINANCE: ${usdt_available:.2f} USDT! AI đang tự động phân tích thị trường để mua...")
-                    
-                    live_data = investor.fetch_live_market_data()
-                    decision = investor.analyze_and_scout_trades(live_data)
-                    
-                    append_log("INFO", f"🎯 AI chọn tài sản tối ưu: {decision['selected_symbol']} @ ${decision['entry_price']:.2f}")
-                    real_res = binance_engine.place_spot_market_buy(decision['selected_symbol'], invest_amount)
-                    
-                    if real_res.get("status") == "FILLED":
-                        investor.execute_investment(decision, ticket_amount=invest_amount, is_real=True)
-                        last_buy_time = time.time()
-                        append_log("SUCCESS", f"🚀 [AI TỰ ĐỘNG KHỚP LỆNH MUA THẬT]: Đã mua {decision['selected_symbol']} trị giá ${invest_amount:.2f} USDT trên Binance! Mục tiêu chốt lời: ${decision['take_profit_price']:.2f}")
-                    else:
-                        append_log("ERROR", f"Lỗi khớp lệnh tự động: {real_res.get('error')}")
+                # Binance quy định MIN_NOTIONAL = 5.00 USDT
+                if usdt_available >= 5.15:
+                    slots_left = max(1, 3 - open_count)
+                    target_ticket = round(usdt_available / slots_left, 2)
+                    # Giữ kích thước mỗi vé micro-scalp từ 5.20 đến 5.50 USDT
+                    invest_amount = min(5.50, max(5.20, target_ticket))
+                    if invest_amount > (usdt_available - 0.05):
+                        invest_amount = round(usdt_available - 0.05, 2)
+
+                    if invest_amount >= 5.05:
+                        append_log("INFO", f"⚡ PHÁT HIỆN SỐ DƯ BINANCE: ${usdt_available:.2f} USDT (Vị thế mở: {open_count}/3). AI đang tầm soát điểm vào lệnh micro-scalp ${invest_amount:.2f} USDT...")
+
+                        live_data = investor.fetch_live_market_data()
+                        decision = investor.analyze_and_scout_trades(live_data, exclude_symbols=open_symbols)
+                        sym = decision["selected_symbol"]
+                        entry_p = decision["entry_price"]
+                        tp_p = decision["take_profit_price"]
+                        sl_p = decision["stop_loss_price"]
+
+                        append_log("INFO", f"🎯 AI chọn mục tiêu tối ưu: {sym} @ ${entry_p:.4f} (TP: ${tp_p:.4f}, SL: ${sl_p:.4f})")
+                        real_res = binance_engine.place_spot_market_buy(sym, invest_amount)
+
+                        if real_res.get("status") == "FILLED":
+                            actual_amount = float(real_res.get("cummulative_quote_qty", invest_amount))
+                            investor.execute_investment(decision, ticket_amount=actual_amount, is_real=True)
+                            last_buy_time = time.time()
+                            append_log("SUCCESS", f"🚀 [AI TỰ ĐỘNG KHỚP LỆNH MUA THẬT]: Đã mua {sym} trị giá ${actual_amount:.2f} USDT trên Binance! TP: ${tp_p:.4f} (+{decision.get('expected_roi_percent', 1.8)}%), SL: ${sl_p:.4f}")
+                        else:
+                            append_log("ERROR", f"Lỗi khớp lệnh tự động {sym}: {real_res.get('error')}")
+                            last_buy_time = time.time() + 30  # Chờ 30s trước khi thử lại
 
         except Exception as e:
-            pass
+            print("Lỗi background_auto_watcher:", e)
 
 latest_quant_signal = None
 
@@ -750,18 +772,20 @@ Phong cách: Tự tin, kỷ luật, gọi người dùng là 'Sếp', xưng 'tô
                     b_status = binance_engine.check_connection_and_balance()
                     avail_usdt = b_status.get("usdt_balance", 0.0)
 
-                    # Nếu người dùng chọn dùng toàn bộ số dư khả dụng
-                    if amount <= 0 or amount > avail_usdt:
-                        if avail_usdt >= 5.0:
-                            amount = round(avail_usdt - 0.2, 2)
-                        else:
-                            append_log("WARN", f"Số dư Binance thực tế (${avail_usdt:.2f} USDT) chưa đủ tối thiểu 5 USDT để khớp lệnh sàn thật.")
-                            self.send_json_response({
-                                "status": "INSUFFICIENT_REAL_BALANCE",
-                                "current_balance": avail_usdt,
-                                "message": f"Số dư hiện tại là ${avail_usdt:.2f} USDT. Binance quy định lệnh tối thiểu 5.00 USDT. Bạn có thể Bán vị thế BTC ($14.33) để có đủ USDT hoặc nạp thêm qua P2P."
-                            })
-                            return
+                    # Điều chỉnh kích cỡ vé micro-scalp tối ưu (5.2 - 5.5 USDT) để phân tán rủi ro
+                    if amount <= 0 or amount > avail_usdt or (avail_usdt >= 10.0 and amount > 5.5):
+                        amount = min(5.50, max(5.20, round(avail_usdt / 3, 2)))
+                    if amount > (avail_usdt - 0.05):
+                        amount = round(avail_usdt - 0.05, 2)
+
+                    if amount < 5.05:
+                        append_log("WARN", f"Số dư Binance thực tế (${avail_usdt:.2f} USDT) chưa đủ tối thiểu 5 USDT để khớp lệnh sàn thật.")
+                        self.send_json_response({
+                            "status": "INSUFFICIENT_REAL_BALANCE",
+                            "current_balance": avail_usdt,
+                            "message": f"Số dư hiện tại là ${avail_usdt:.2f} USDT. Binance quy định lệnh tối thiểu 5.00 USDT."
+                        })
+                        return
 
                     real_res = binance_engine.place_spot_market_buy(decision['selected_symbol'], amount)
                     if real_res.get("status") == "FILLED":
