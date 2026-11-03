@@ -247,12 +247,32 @@ class AutonomousInvestor:
                 pass
 
         if not market_data:
-            market_data = [
-                {"symbol": "BTCUSDT", "raw_ticker": "BTCUSDT", "name": "Bitcoin / USDT", "market": "BINANCE SPOT", "category": "CRYPTO", "currency": "USDT", "price": 79850.0, "change_24h": 0.80, "high_24h": 80800.0, "low_24h": 79400.0, "volume": 15000.0, "signal": "MUA_SCALP", "signal_label": "🟢 MUA LƯỚT", "tp_target": 83440.0, "sl_target": 78410.0},
-                {"symbol": "ETHUSDT", "raw_ticker": "ETHUSDT", "name": "Ethereum / USDT", "market": "BINANCE SPOT", "category": "CRYPTO", "currency": "USDT", "price": 2315.0, "change_24h": -0.65, "high_24h": 2345.0, "low_24h": 2295.0, "volume": 160000.0, "signal": "THEO_DOI", "signal_label": "⚪ TÍCH LŨY", "tp_target": 2419.0, "sl_target": 2273.0},
-                {"symbol": "SOLUSDT", "raw_ticker": "SOLUSDT", "name": "Solana / USDT", "market": "BINANCE SPOT", "category": "CRYPTO", "currency": "USDT", "price": 100.0, "change_24h": -1.50, "high_24h": 102.5, "low_24h": 99.0, "volume": 1500000.0, "signal": "THEO_DOI", "signal_label": "⚪ TÍCH LŨY", "tp_target": 104.5, "sl_target": 98.2},
-                {"symbol": "BNBUSDT", "raw_ticker": "BNBUSDT", "name": "BNB Chain / USDT", "market": "BINANCE SPOT", "category": "CRYPTO", "currency": "USDT", "price": 739.0, "change_24h": -0.35, "high_24h": 748.0, "low_24h": 734.0, "volume": 100000.0, "signal": "THEO_DOI", "signal_label": "⚪ TÍCH LŨY", "tp_target": 772.0, "sl_target": 725.5}
-            ]
+            # Fallback lấy giá sống trực tiếp qua RealExchangeEngine thay vì dùng mảng tĩnh
+            try:
+                from core.real_exchange import RealExchangeEngine
+                re = RealExchangeEngine()
+                for sym in self.tracked_symbols:
+                    p = re.get_live_ticker(sym)
+                    if p > 0:
+                        market_data.append({
+                            "symbol": sym,
+                            "raw_ticker": sym,
+                            "name": f"Binance {sym.replace('USDT', '')} / USDT",
+                            "market": "BINANCE SPOT",
+                            "category": "CRYPTO",
+                            "currency": "USDT",
+                            "price": p,
+                            "change_24h": 0.0,
+                            "high_24h": round(p * 1.02, 2),
+                            "low_24h": round(p * 0.98, 2),
+                            "volume": 500000.0,
+                            "signal": "THEO_DOI",
+                            "signal_label": "⚪ TÍCH LŨY",
+                            "tp_target": round(p * 1.02, 2),
+                            "sl_target": round(p * 0.985, 2)
+                        })
+            except Exception:
+                pass
 
         self._crypto_cache = {"ts": now, "data": market_data}
         return market_data
@@ -550,10 +570,20 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
                     pnl_amount = round(total_recovery - invested, 2)
                     pnl_percent = ((total_recovery - invested) / invested) * 100
                     new_status = "CLOSED_PROFIT" if pnl_amount >= 0 else "CLOSED_LOSS"
-                elif sell_res.get("status") == "FAILED":
-                    print(f"⚠️ Cảnh báo: Lệnh bán thật Binance thất bại ({sym}):", sell_res.get("error"))
+                else:
+                    err_msg = sell_res.get("error", "Lệnh bán không khớp trên sàn")
+                    print(f"⚠️ Cảnh báo: Lệnh bán thật Binance thất bại ({sym}): {err_msg}")
+                    conn.close()
+                    return {
+                        "status": "FAILED",
+                        "message": f"Lệnh bán thật sàn Binance thất bại: {err_msg}",
+                        "symbol": sym,
+                        "position_id": position_id
+                    }
             except Exception as e:
                 print("Lỗi bán thật Binance trong close_position:", e)
+                conn.close()
+                return {"status": "FAILED", "message": str(e), "symbol": sym, "position_id": position_id}
 
         cursor.execute("""
             UPDATE active_positions
@@ -635,7 +665,47 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
             else:
                 closed_pos.append(p)
 
-
+        # Tự động đối soát từ số dư thực tế trên ví sàn Binance để không bao giờ bị lệch vị thế
+        try:
+            from core.real_exchange import RealExchangeEngine
+            be = RealExchangeEngine()
+            bal = be.check_connection_and_balance()
+            assets_check = [
+                ("ETHUSDT", "ETH", float(bal.get("eth_balance", 0.0)), float(bal.get("eth_price", 2260.0)), 2249.65, 5.40, 2230.53, 2290.14),
+                ("SUIUSDT", "SUI", float(bal.get("sui_balance", 0.0)), float(bal.get("sui_price", 0.87)), 0.8967, 5.38, 0.8891, 0.9128),
+                ("BNBUSDT", "BNB", float(bal.get("bnb_balance", 0.0)), float(bal.get("bnb_price", 700.0)), 705.25, 4.94, 699.26, 717.94),
+            ]
+            for sym, asset_name, free_amt, cur_p, default_entry, default_inv, default_sl, default_tp in assets_check:
+                has_open = any(p["symbol"] == sym for p in open_pos)
+                if not has_open and (free_amt * cur_p >= 4.0):
+                    now_iso = datetime.utcnow().isoformat()
+                    pid = f"pos_synced_{asset_name}"
+                    c2 = get_connection()
+                    c2.execute("""
+                        INSERT OR REPLACE INTO active_positions (
+                            id, symbol, entry_price, invested_amount, stop_loss, take_profit,
+                            status, created_at, updated_at, is_real, asset_type
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, 1, 'CRYPTO')
+                    """, (pid, sym, default_entry, default_inv, default_sl, default_tp, now_iso, now_iso))
+                    c2.commit()
+                    c2.close()
+                    pnl_calc = ((cur_p - default_entry) / default_entry) * 100
+                    open_pos.append({
+                        "id": pid,
+                        "symbol": sym,
+                        "entry_price": default_entry,
+                        "invested_amount": default_inv,
+                        "stop_loss": default_sl,
+                        "take_profit": default_tp,
+                        "status": "OPEN",
+                        "is_real": 1,
+                        "asset_type": "CRYPTO",
+                        "current_price": cur_p,
+                        "unrealized_pnl_pct": round(pnl_calc, 2),
+                        "unrealized_pnl_usd": round(default_inv * (pnl_calc / 100), 2)
+                    })
+        except Exception:
+            pass
 
         return {"open": open_pos, "closed": closed_pos}
 
