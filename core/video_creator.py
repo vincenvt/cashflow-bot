@@ -7,10 +7,18 @@ import os
 import sys
 import re
 import subprocess
-import numpy as np
-import imageio
-import imageio_ffmpeg
-from PIL import Image, ImageDraw, ImageFont
+try:
+    import numpy as np
+    import imageio
+    import imageio_ffmpeg
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:
+    np = None
+    imageio = None
+    imageio_ffmpeg = None
+    Image = None
+    ImageDraw = None
+    ImageFont = None
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
@@ -23,7 +31,7 @@ os.makedirs(VIDEOS_DIR, exist_ok=True)
 
 class VideoCreator:
     def __init__(self):
-        self.ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        self.ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe() if imageio_ffmpeg else "ffmpeg"
         self.font_path = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
         if not os.path.exists(self.font_path):
             self.font_path = "/System/Library/Fonts/Helvetica.ttc"

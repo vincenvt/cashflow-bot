@@ -563,8 +563,8 @@ BẮT BUỘC trả về duy nhất 1 JSON hợp lệ:
             try:
                 from core.real_exchange import RealExchangeEngine
                 be = RealExchangeEngine()
-                qty = invested / entry
-                sell_res = be.place_spot_market_sell(sym, qty)
+                # Bán sạch 100% số dư coin khả dụng (0.0) để gom trọn tiền về USDT, tránh kẹt bụi coin dưới 5$
+                sell_res = be.place_spot_market_sell(sym, 0.0)
                 if sell_res.get("status") == "FILLED" and sell_res.get("cummulative_quote_qty"):
                     total_recovery = float(sell_res["cummulative_quote_qty"])
                     pnl_amount = round(total_recovery - invested, 2)
