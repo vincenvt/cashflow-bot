@@ -3,7 +3,7 @@ on:
   push:
     branches: [gps-test-agent-apk-build]
     paths:
-      - 'gps-test-agent/**'
+      - 'gps-staging/**'
       - '.github/workflows/gps-test-agent.yml'
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -19,17 +19,28 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build APK with Android SDK
-        run: gradle -p gps-test-agent :app:assembleDebug --no-daemon --stacktrace
-      - name: Verify generated APK
+      - name: Restore sources and verify SHA256
+        shell: bash
         run: |
-          test -s gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
-          unzip -t gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
+          set -euo pipefail
+          cat gps-staging/parts/part-*.b64 | base64 --decode > /tmp/gps-source.tar.xz
+          echo '58389926e76c1e48ca3eb20f57dd7eb050633f9ed7d2b50bc20d7381dff85d21  /tmp/gps-source.tar.xz' | sha256sum -c -
+          mkdir -p gps-test-agent
+          tar -xJf /tmp/gps-source.tar.xz -C gps-test-agent
+          find gps-test-agent -type f | sort
+      - name: Build Android installable APK
+        run: gradle -p gps-test-agent :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK structure and signing
+        run: |
+          set -euo pipefail
+          APK=gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -12
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: GPS-Test-Agent-Android-debug-APK
