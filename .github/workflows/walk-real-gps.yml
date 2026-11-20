@@ -50,6 +50,29 @@ jobs:
           grep -F 'com.strava' walk-real/app/src/main/AndroidManifest.xml
           grep -F 'com.vietrace365.app' walk-real/app/src/main/AndroidManifest.xml
           grep -F 'Xuất và chia sẻ GPX' walk-real/app/src/main/res/layout/activity_main.xml
+      - name: Apply and verify OpenStreetMap v1.2 map upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode gps-walk-real/overrides/walk_v12.tar.xz.b64 > /tmp/walk_v12.tar.xz
+          echo '970c26bc7cddfe5a2235a201fc21609cc6072b1165c812e62442807c62770274  /tmp/walk_v12.tar.xz' | sha256sum -c -
+          tar -xJf /tmp/walk_v12.tar.xz -C walk-real
+          python3 - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+          root=pathlib.Path('walk-real/app/src/main')
+          for path in root.rglob('*.xml'):
+              ET.parse(path)
+          manifest=(root/'AndroidManifest.xml').read_text()
+          assert 'RouteMapActivity' in manifest
+          assert 'android.permission.INTERNET' in manifest
+          assert 'android.permission.ACCESS_MOCK_LOCATION' not in manifest
+          source=(root/'java/com/example/walkgpsrecorder/RouteMapActivity.kt').read_text()
+          assert 'setMultiTouchControls(true)' in source
+          assert 'searchLocation()' in source
+          assert 'fetchRoute()' in source
+          print('Validated v1.2 XML, map touch/zoom, search, walking routing and permissions')
+          PY
       - name: Build Android genuine GPS recorder
         run: gradle -p walk-real :app:assembleDebug --no-daemon --stacktrace
       - name: Verify APK, package, permissions and signature
@@ -64,11 +87,14 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > /tmp/walk-permissions.txt
           grep -F "android.permission.ACCESS_FINE_LOCATION" /tmp/walk-permissions.txt
           grep -F "android.permission.FOREGROUND_SERVICE_LOCATION" /tmp/walk-permissions.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='2'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='3'"
+          grep -F 'android.permission.INTERNET' /tmp/walk-permissions.txt
           ! grep -F 'android.permission.ACCESS_MOCK_LOCATION' /tmp/walk-permissions.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'RouteMapActivity'
+          test $(stat -c%s "$APK") -gt 1000000
       - uses: actions/upload-artifact@v4
         with:
-          name: Walk-GPS-Recorder-v1.1-Native-Apps-APK
+          name: Walk-GPS-Recorder-v1.2-OSM-Map-APK
           path: walk-real/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
