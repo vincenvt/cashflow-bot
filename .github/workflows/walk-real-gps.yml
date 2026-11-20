@@ -1,0 +1,62 @@
+name: Walk GPS Recorder - Real GPS APK
+on:
+  push:
+    branches: [gps-test-agent-apk-build]
+    paths:
+      - 'gps-walk-real/**'
+      - '.github/workflows/walk-real-gps.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Restore real GPS sources and verify archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat gps-walk-real/parts/part-*.b64 | base64 --decode > /tmp/walk-real.tar.xz
+          echo '8345ea12c7edad5ba4989df4b903e46e96514f8776fd6e7d8d38c1af5960e6e6  /tmp/walk-real.tar.xz' | sha256sum -c -
+          mkdir -p walk-real
+          tar -xJf /tmp/walk-real.tar.xz -C walk-real
+          test -s walk-real/app/src/main/AndroidManifest.xml
+          ! grep -F 'android.permission.ACCESS_MOCK_LOCATION' walk-real/app/src/main/AndroidManifest.xml
+      - name: Build Android genuine GPS recorder
+        run: gradle -p walk-real :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK, package, permissions and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=walk-real/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "name='com.example.walkgpsrecorder'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > /tmp/walk-permissions.txt
+          grep -F "android.permission.ACCESS_FINE_LOCATION" /tmp/walk-permissions.txt
+          grep -F "android.permission.FOREGROUND_SERVICE_LOCATION" /tmp/walk-permissions.txt
+          ! grep -F 'android.permission.ACCESS_MOCK_LOCATION' /tmp/walk-permissions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Walk-GPS-Recorder-Real-APK
+          path: walk-real/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
