@@ -39,6 +39,12 @@ jobs:
           mkdir -p gps-test-agent
           tar -xJf /tmp/gps-source.tar.xz -C gps-test-agent
           find gps-test-agent -type f | sort
+      - name: Patch and verify mock-location manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 gps-staging/patches/enable_mock_location.py gps-test-agent
+          grep -F 'android.permission.ACCESS_MOCK_LOCATION' gps-test-agent/app/src/main/AndroidManifest.xml
       - name: Build Android installable APK
         run: gradle -p gps-test-agent :app:assembleDebug --no-daemon --stacktrace
       - name: Verify APK structure and signing
@@ -49,9 +55,12 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -12
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee /tmp/apk-permissions.txt
+          grep -F "android.permission.ACCESS_MOCK_LOCATION" /tmp/apk-permissions.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='2'"
       - uses: actions/upload-artifact@v4
         with:
-          name: GPS-Test-Agent-Android-debug-APK
+          name: GPS-Test-Agent-Android-v1.1-MockLocation-APK
           path: gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
