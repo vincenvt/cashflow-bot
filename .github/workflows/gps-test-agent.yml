@@ -1,0 +1,38 @@
+name: GPS Test Agent Android APK
+on:
+  push:
+    branches: [gps-test-agent-apk-build]
+    paths:
+      - 'gps-test-agent/**'
+      - '.github/workflows/gps-test-agent.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK with Android SDK
+        run: gradle -p gps-test-agent :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify generated APK
+        run: |
+          test -s gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
+          unzip -t gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GPS-Test-Agent-Android-debug-APK
+          path: gps-test-agent/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
