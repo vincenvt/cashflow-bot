@@ -1,0 +1,127 @@
+name: Walk GPS Recorder v1.4 - MapLibre Map Repair
+on:
+  push:
+    branches: [gps-test-agent-apk-build]
+    paths:
+      - 'gps-walk-real/v14/**'
+      - '.github/workflows/walk-gps-v14.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Restore v1.3 source and replace blocked map engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d gps-walk-real/v13/source.tar.xz.b64 > /tmp/walk-v13.tar.xz
+          echo '74f89c4d713e5381c5ce12d77f064bf645b2a1bd602aeaf6b9614425cac10691  /tmp/walk-v13.tar.xz' | sha256sum -c -
+          mkdir -p walk-v14
+          tar -xJf /tmp/walk-v13.tar.xz -C walk-v14
+          cat gps-walk-real/v14/route-01.b64 gps-walk-real/v14/route-02.b64 | base64 -d > /tmp/route-v14.tar.xz
+          echo 'ca1650aebe27792cf73930f8b2986aa16592ce89164181a78b42c7d33849b12d  /tmp/route-v14.tar.xz' | sha256sum -c -
+          tar -xJf /tmp/route-v14.tar.xz -C walk-v14
+      - name: Apply v1.4 layout, API, manifest and SDK changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          r=Path('walk-v14/app')
+          gradle=r/'build.gradle.kts'
+          s=gradle.read_text()
+          assert 'versionCode = 4' in s and 'versionName = "1.3"' in s
+          assert 'org.osmdroid:osmdroid-android:6.1.20' in s
+          s=s.replace('versionCode = 4','versionCode = 5').replace('versionName = "1.3"','versionName = "1.4"')
+          s=s.replace('org.osmdroid:osmdroid-android:6.1.20','org.maplibre.gl:android-sdk-opengl:13.6.1')
+          gradle.write_text(s)
+          root=r/'src/main'
+          p=root/'java/com/example/walkgpsrecorder/RouteApi.kt'
+          s=p.read_text()
+          assert 'org.osmdroid.util.GeoPoint' in s
+          s=s.replace('import org.osmdroid.util.GeoPoint','import org.maplibre.android.geometry.LatLng').replace('GeoPoint','LatLng').replace('WalkGPSRecorder/1.3','WalkGPSRecorder/1.4')
+          p.write_text(s)
+          p=root/'AndroidManifest.xml'
+          s=p.read_text()
+          assert '<package android:name="com.vietrace365.app" />' in s
+          s=s.replace('<package android:name="com.vietrace365.app" />','<package android:name="com.vietrace365.app" />\n        <package android:name="com.google.android.apps.maps" />')
+          p.write_text(s)
+          p=root/'res/layout/activity_route_map.xml'
+          s=p.read_text()
+          assert '<org.osmdroid.views.MapView' in s
+          s=s.replace('org.osmdroid.views.MapView','org.maplibre.android.maps.MapView')
+          s=s.replace('© OpenStreetMap contributors','© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap')
+          anchor='    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"\n        android:layout_gravity="top|end"'
+          status='''    <TextView android:id="@+id/mapLoadStatus" android:layout_width="match_parent"
+              android:layout_height="wrap_content" android:layout_gravity="top"
+              android:layout_marginStart="8dp" android:layout_marginEnd="76dp"
+              android:layout_marginTop="7dp" android:padding="9dp"
+              android:background="#EAFBF9F5" android:textColor="#8B2B0C"
+              android:textSize="12sp" android:text="Dang tai ban do..." />
+          '''
+          assert s.count(anchor)==1
+          s=s.replace(anchor,status+anchor,1)
+          anchor='    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"\n        android:layout_gravity="bottom|start"'
+          backup='''    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+              android:layout_gravity="bottom|end" android:orientation="horizontal"
+              android:layout_margin="4dp" android:background="#DBFFFFFF">
+              <Button android:id="@+id/retryMap" android:layout_width="wrap_content"
+                  android:layout_height="44dp" android:text="Tai lai" android:textAllCaps="false" />
+              <Button android:id="@+id/googleMapsBackup" android:layout_width="wrap_content"
+                  android:layout_height="44dp" android:text="Google Maps" android:textAllCaps="false" />
+          </LinearLayout>
+          '''
+          assert s.count(anchor)==1
+          s=s.replace(anchor,backup+anchor,1)
+          s=s.replace('Xanh: tuyến dự kiến (Valhalla) · Cam: GPS đã đi thật.', 'Xanh: tuyến dự kiến (Valhalla) · Cam: GPS đã đi thật. Bản đồ: OpenFreeMap/MapLibre.')
+          p.write_text(s)
+          for xml in root.rglob('*.xml'):ET.parse(xml)
+          assert 'ACCESS_MOCK_LOCATION' not in (root/'AndroidManifest.xml').read_text()
+          activity=(root/'java/com/example/walkgpsrecorder/RouteMapActivity.kt').read_text()
+          assert 'https://tiles.openfreemap.org/styles/liberty' in activity
+          assert 'mapLoadStatus' in activity and 'retryMap' in activity and 'googleMapsBackup' in activity
+          assert 'org.osmdroid' not in activity
+          print('v1.4 XML, MapLibre map source, buttons, package visibility, and GPS checks OK')
+          PY
+      - name: Build Android APK
+        run: gradle -p walk-v14 :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify signed APK and app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=walk-v14/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK" | tail -3
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "name='com.example.walkgpsrecorder' versionCode='5' versionName='1.4'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > /tmp/permissions-v14.txt
+          grep -F 'android.permission.INTERNET' /tmp/permissions-v14.txt
+          grep -F 'android.permission.ACCESS_FINE_LOCATION' /tmp/permissions-v14.txt
+          ! grep -F 'android.permission.ACCESS_MOCK_LOCATION' /tmp/permissions-v14.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'RouteMapActivity'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Walk-GPS-Recorder-v1.4-MapLibre-APK
+          path: walk-v14/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
