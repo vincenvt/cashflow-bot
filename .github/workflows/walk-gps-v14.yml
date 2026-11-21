@@ -47,6 +47,10 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
+          script=Path('walk-v14/build.gradle.kts')
+          deps=script.read_text()
+          assert 'version "2.0.21"' in deps
+          script.write_text(deps.replace('version "2.0.21"','version "2.2.10"'))
           r=Path('walk-v14/app')
           gradle=r/'build.gradle.kts'
           s=gradle.read_text()
